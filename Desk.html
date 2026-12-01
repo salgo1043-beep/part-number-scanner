@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root{--navy:#1f487c;--navy2:#163a66;--band:#1f487c;--bg:#eef1f5;--panel:#fff;--fg:#17202b;--muted:#5b6778;--line:#e1e6ed;--hover:#f3f6fa;--sel:#e6edf6;
+        --ok:#1d7a46;--okbg:#e1f2e8;--warn:#9a5b00;--warnbg:#fbefd9;--bad:#b42318;--badbg:#fde5e2;--chat:#e9edf2;--bubble:#fff;--mine:#dcebfa}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+  button{font:inherit;cursor:pointer}
+  .band{position:fixed;inset:0 0 auto 0;height:222px;background:var(--band);z-index:0}
+
+  /* ---------- link screen (QR) ---------- */
+  #link{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:28px 20px}
+  #link .brand{color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;gap:10px;margin-bottom:28px}
+  .logo{width:34px;height:34px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:800}
+  .lcard{background:var(--panel);border-radius:6px;box-shadow:0 17px 50px rgba(11,20,26,.19);padding:56px 60px;display:flex;gap:48px;align-items:flex-start;flex-wrap:wrap}
+  .lcard .steps{flex:1;min-width:260px}
+  .lcard h1{font-weight:300;font-size:28px;margin:0 0 28px;color:#41525d}
+  .lcard ol{margin:0;padding-left:22px;font-size:17px;line-height:2.1;color:#3b4a54}
+  .lcard ol b{font-weight:600}
+  .qrbox{width:280px;text-align:center}
+  #qr{display:inline-block;padding:12px;background:#fff;border:1px solid var(--line);border-radius:6px}
+  #qr img,#qr canvas{display:block}
+  .linked{margin-top:14px;font-weight:600;padding:8px 10px;border-radius:6px;background:var(--hover);color:var(--muted)}
+  .linked.on{background:var(--okbg);color:var(--ok)}
+  .lfoot{margin-top:26px;border-top:1px solid var(--line);padding-top:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pbtn{border:0;background:var(--navy);color:#fff;font-weight:600;padding:10px 18px;border-radius:24px}
+  .gbtn{border:1px solid var(--line);background:#fff;color:var(--navy);font-weight:600;padding:9px 16px;border-radius:24px;text-decoration:none;display:inline-block}
+
+  /* ---------- main app (chat layout) ---------- */
+  #app{position:relative;z-index:1;height:100vh;padding:19px;display:flex}
+  .shell{flex:1;display:flex;background:var(--panel);box-shadow:0 6px 18px rgba(11,20,26,.12);border-radius:4px;overflow:hidden;max-width:1600px;margin:0 auto;min-height:0}
+  .side{width:34%;min-width:300px;max-width:470px;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .bar{height:60px;flex:none;background:#f5f7fa;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px}
+  .bar .t{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar .t small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+  .ibtn{border:0;background:transparent;color:var(--muted);padding:7px 9px;border-radius:6px;font-size:13px;font-weight:600}
+  .ibtn:hover{background:#e7ecf2;color:var(--navy)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#b8c2cf;flex:none}
+  .dot.on{background:#25a35a;box-shadow:0 0 0 3px rgba(37,163,90,.18)}
+  .search{padding:8px 12px;border-bottom:1px solid var(--line);flex:none}
+  .search input{width:100%;border:0;background:var(--hover);border-radius:8px;padding:9px 12px;font:inherit}
+  .search input:focus{outline:2px solid var(--navy)}
+  .counts{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
+  .pill{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--hover);color:var(--muted);border:0}
+  .pill.act{background:var(--sel);color:var(--navy)}
+  .list{flex:1;overflow:auto;min-height:0}
+  .item{display:flex;gap:12px;padding:0 14px;cursor:pointer;align-items:center}
+  .item:hover{background:var(--hover)} .item.sel{background:var(--sel)}
+  .av{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--navy)}
+  .av.miss{background:var(--bad)} .av.look{background:#c27a00}
+  .ibody{flex:1;min-width:0;border-bottom:1px solid var(--line);padding:12px 0}
+  .irow{display:flex;justify-content:space-between;gap:8px}
+  .irow b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+  .irow time{font-size:12px;color:var(--muted);flex:none}
+  .isub{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .empty{padding:30px 20px;color:var(--muted);text-align:center}
+
+  .chat{flex:1;display:flex;flex-direction:column;background:var(--chat);min-width:0;min-height:0}
+  .chat .bar{background:#f5f7fa}
+  .msgs{flex:1;overflow:auto;padding:22px 7%;display:flex;flex-direction:column;gap:10px;min-height:0}
+  .welcome{margin:auto;text-align:center;color:var(--muted);max-width:420px}
+  .welcome h2{font-weight:300;color:#41525d;font-size:26px;margin:0 0 10px}
+  .bub{background:var(--bubble);border-radius:8px;padding:10px 12px 8px;max-width:640px;box-shadow:0 1px .5px rgba(11,20,26,.13);align-self:flex-start}
+  .bub.mine{background:var(--mine);align-self:flex-end}
+  .bub.bad{border-left:4px solid var(--bad)}
+  .bub h3{margin:0 0 4px;font-size:16px;letter-spacing:.02em}
+  .bub .meta{font-size:12px;color:var(--muted);text-align:right;margin-top:4px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--okbg);color:var(--ok);margin-left:6px;vertical-align:2px}
+  .tag.look{background:var(--warnbg);color:var(--warn)} .tag.miss{background:var(--badbg);color:var(--bad)}
+  table.det{border-collapse:collapse;margin-top:6px;font-size:13px}
+  table.det td{padding:3px 12px 3px 0;vertical-align:top}
+  table.det td:first-child{color:var(--muted);white-space:nowrap}
+  .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .acts a,.acts button{font-size:13px;font-weight:600;color:var(--navy);background:var(--hover);border:1px solid var(--line);border-radius:6px;padding:6px 10px;text-decoration:none}
+  .compose{flex:none;background:#f0f2f5;padding:10px 16px;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)}
+  .compose input{flex:1;border:0;border-radius:8px;padding:12px 14px;font:600 15px/1 inherit;letter-spacing:.03em;min-width:0}
+  .compose input:focus{outline:2px solid var(--navy)}
+  .hits{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .hits button{text-align:left;border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 10px}
+  .hits button small{display:block;color:var(--muted)}
+
+  #pinBox{position:fixed;inset:0;z-index:9;background:rgba(11,20,26,.5);display:grid;place-items:center}
+  #pinBox form{background:#fff;border-radius:8px;padding:26px;width:min(340px,92vw)}
+  #pinBox input{width:100%;padding:11px;border:1px solid var(--line);border-radius:6px;font:inherit;margin:10px 0}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2a37;color:#fff;padding:10px 16px;border-radius:8px;z-index:10;font-size:13px;max-width:90vw}
+  @media (max-width:760px){ .lcard{padding:28px} .side{width:100%;max-width:none} .chat{display:none} #app{padding:0} }
+</style>
+</head>
+<body>
+<div class="band"></div>
+
+<!-- PIN -->
+<div id="pinBox" hidden>
+  <form id="pinForm" autocomplete="off">
+    <b>Enter the PIN</b>
+    <div style="color:var(--muted);font-size:13px">Same PIN as the phone (set in the sheet panel).</div>
+    <input id="pin" type="password" inputmode="numeric" placeholder="PIN">
+    <button class="pbtn" type="submit">Open</button>
+    <div id="pinErr" style="color:var(--bad);font-size:13px;margin-top:8px"></div>
+  </form>
+</div>
+
+<!-- link screen -->
+<section id="link" hidden>
+  <div class="brand"><span class="logo">PS</span>PART SCANNER</div>
+  <div class="lcard">
+    <div class="steps">
+      <h1>Use Part Scanner on your phone</h1>
+      <ol>
+        <li>Open the <b>camera</b> on your phone</li>
+        <li>Point it at this <b>QR code</b> and open the link</li>
+        <li>Enter the <b>PIN</b> once</li>
+        <li>Put the part number in the <b>box</b> and tap <b>Read box</b></li>
+      </ol>
+      <div class="lfoot">
+        <button class="pbtn" id="goApp" type="button">Continue to scans</button>
+        <a class="gbtn" id="openSheet1" target="_blank" href="#">Open Google Sheet (paste data)</a>
+      </div>
+    </div>
+    <div class="qrbox">
+      <div id="qr"></div>
+      <div class="linked" id="linked">Waiting for the phone…</div>
+    </div>
+  </div>
+</section>
+
+<!-- main app -->
+<section id="app" hidden>
+  <div class="shell">
+    <aside class="side">
+      <div class="bar">
+        <span class="dot" id="pdot" title="Phone"></span>
+        <div class="t"><span id="sName">Part Scanner</span><small id="sSess">Session</small></div>
+        <button class="ibtn" id="showQr" type="button" title="Show the phone QR">QR</button>
+        <button class="ibtn" id="newSess" type="button" title="Start a new session">New session</button>
+      </div>
+      <div class="search"><input id="filter" placeholder="Search scans"></div>
+      <div class="counts">
+        <button class="pill act" data-f="all" type="button">All <span id="cAll">0</span></button>
+        <button class="pill" data-f="found" type="button">Found <span id="cFound">0</span></button>
+        <button class="pill" data-f="miss" type="button">Not found <span id="cMiss">0</span></button>
+      </div>
+      <div class="list" id="list"><div class="empty">No scans yet in this session.<br>Scan a part on the phone.</div></div>
+    </aside>
+    <main class="chat">
+      <div class="bar">
+        <div class="t" id="cTitle">Scans<small id="cSub">Live from the phone</small></div>
+        <a class="ibtn" id="openSheet2" target="_blank" href="#">Open sheet</a>
+        <button class="ibtn" id="dlX" type="button">⬇ Excel</button>
+        <button class="ibtn" id="dlP" type="button">⬇ PDF</button>
+      </div>
+      <div class="msgs" id="msgs">
+        <div class="welcome"><h2>Part Scanner Desk</h2>Scans from the phone appear on the left as they happen. Click one to see the part's row from the sheet.<br><br>Download the scan report as Excel or PDF from the top right.</div>
+      </div>
+      <form class="compose" id="findForm" autocomplete="off">
+        <input id="findIn" placeholder="Type a part number to find (not-found scans land here to correct)">
+        <button class="pbtn" type="submit">Find</button>
+      </form>
+    </main>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var PIN = ''; try { PIN = localStorage.getItem('ps-desk-pin') || ''; } catch (e) {}
+var INFO = null, scans = [], lastRow = 0, sel = null, filt = 'all', report = null, lastMissShown = 0;
+
+function run(fn, args) {
+  return new Promise(function (res, rej) { var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej); r[fn].apply(r, args || []); });
+}
+function isPinErr(e) { return /PIN_REQUIRED/.test(String(e && e.message || e)); }
+function toast(t, ms) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, ms || 3000); }
+function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function sheetLink(s) { return INFO.sheetUrl.replace(/\/edit.*$/, '') + '/edit#gid=' + s.gid + '&range=' + encodeURIComponent(s.cell); }
+
+/* ---------- start ---------- */
+$('pinForm').addEventListener('submit', function (e) { e.preventDefault(); PIN = $('pin').value.trim(); try { localStorage.setItem('ps-desk-pin', PIN); } catch (er) {} start(); });
+function start() {
+  run('deskInfo', [PIN]).then(function (i) {
+    INFO = i; $('pinBox').hidden = true;
+    $('sName').textContent = i.name; $('sSess').textContent = 'Session from ' + i.session;
+    $('openSheet1').href = $('openSheet2').href = i.sheetUrl;
+    $('qr').textContent = ''; if (window.QRCode) new QRCode($('qr'), { text: i.phoneUrl, width: 250, height: 250 });
+    showLink(); poll(true);
+  }).catch(function (e) {
+    if (isPinErr(e)) { $('pinBox').hidden = false; $('pinErr').textContent = PIN ? 'Wrong PIN.' : ''; $('pin').focus(); }
+    else toast('Could not reach the sheet. Reload the page.', 6000);
+  });
+}
+function showLink() { $('link').hidden = false; $('app').hidden = true; }
+function showApp() { $('link').hidden = true; $('app').hidden = false; }
+$('goApp').onclick = showApp;
+$('showQr').onclick = showLink;
+
+/* ---------- live updates ---------- */
+function poll(first) {
+  run('deskPoll', [PIN, lastRow]).then(function (r) {
+    var on = r.phoneSeen && (r.now - r.phoneSeen) < 10 * 60 * 1000;
+    $('pdot').className = 'dot' + (on ? ' on' : ''); $('pdot').title = on ? 'Phone linked' : 'Phone not seen in the last 10 minutes';
+    $('linked').className = 'linked' + (on ? ' on' : ''); $('linked').textContent = on ? '✓ Phone linked' : 'Waiting for the phone…';
+    if (r.scans.length) {
+      r.scans.forEach(function (s) { scans.push(s); lastRow = Math.max(lastRow, s.i); });
+      report = null;
+      var newest = r.scans[r.scans.length - 1];
+      if (!first) {
+        if (!$('link').hidden) showApp();
+        select(newest);
+        if (newest.kind === 'NOT FOUND' && newest.i > lastMissShown) { lastMissShown = newest.i; $('findIn').value = newest.text; $('findIn').focus(); $('findIn').select(); }
+      } else if (scans.length) showApp();
+      renderList();
+    }
+    setTimeout(function () { poll(false); }, 2000);
+  }).catch(function (e) {
+    if (isPinErr(e)) { $('pinBox').hidden = false; return; }
+    setTimeout(function () { poll(false); }, 5000);
+  });
+}
+
+/* ---------- left list ---------- */
+document.querySelectorAll('.pill').forEach(function (b) { b.onclick = function () { filt = b.dataset.f; document.querySelectorAll('.pill').forEach(function (x) { x.classList.toggle('act', x === b); }); renderList(); }; });
+$('filter').addEventListener('input', renderList);
+function renderList() {
+  var q = $('filter').value.trim().toUpperCase(), box = $('list'); box.textContent = '';
+  var found = scans.filter(function (s) { return s.kind !== 'NOT FOUND'; }).length;
+  $('cAll').textContent = scans.length; $('cFound').textContent = found; $('cMiss').textContent = scans.length - found;
+  var shown = scans.slice().reverse().filter(function (s) {
+    if (filt === 'found' && s.kind === 'NOT FOUND') return false;
+    if (filt === 'miss' && s.kind !== 'NOT FOUND') return false;
+    return !q || (s.value + ' ' + s.text + ' ' + s.cell).toUpperCase().indexOf(q) >= 0;
+  });
+  if (!shown.length) { box.appendChild(el('div', 'empty', scans.length ? 'No scans match.' : 'No scans yet in this session. Scan a part on the phone.')); return; }
+  shown.forEach(function (s) {
+    var miss = s.kind === 'NOT FOUND';
+    var it = el('div', 'item' + (sel && sel.i === s.i ? ' sel' : ''));
+    var av = el('div', 'av' + (miss ? ' miss' : s.kind === 'lookalike' ? ' look' : ''), miss ? '✕' : (s.value || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase());
+    var b = el('div', 'ibody'), r1 = el('div', 'irow');
+    r1.appendChild(el('b', null, miss ? s.text : s.value)); r1.appendChild(el('time', null, s.ts.slice(12, 17)));
+    var sub = miss ? 'Not found · ' + s.source : s.sheet + ' › ' + s.cell + ' · ' + (s.kind === 'exact' ? 'Exact' : s.kind === 'lookalike' ? 'Look-alike' : s.kind) + desc(s);
+    b.appendChild(r1); b.appendChild(el('div', 'isub', sub));
+    it.appendChild(av); it.appendChild(b);
+    it.onclick = function () { select(s); };
+    box.appendChild(it);
+  });
+}
+function desc(s) {
+  var d = (s.details || []).filter(function (x) { return x.v && x.v !== s.value; })[0];
+  return d ? ' · ' + d.v : '';
+}
+
+/* ---------- right pane ---------- */
+function select(s) {
+  sel = s; renderList();
+  var m = $('msgs'); m.textContent = '';
+  var miss = s.kind === 'NOT FOUND';
+  $('cTitle').firstChild.textContent = miss ? s.text : s.value;
+  $('cSub').textContent = miss ? 'Not found in the sheet' : s.sheet + ' › ' + s.cell;
+  // all scans of the same part = the "conversation"
+  var key = miss ? 'm:' + s.text : s.sheet + '!' + s.cell;
+  scans.filter(function (x) { return (x.kind === 'NOT FOUND' ? 'm:' + x.text : x.sheet + '!' + x.cell) === key; }).forEach(function (x) { m.appendChild(bubble(x)); });
+  m.scrollTop = m.scrollHeight;
+}
+function bubble(s) {
+  var miss = s.kind === 'NOT FOUND';
+  var b = el('div', 'bub' + (miss ? ' bad' : ''));
+  var h = el('h3', null, miss ? s.text : s.value);
+  var tg = el('span', 'tag' + (miss ? ' miss' : s.kind === 'lookalike' ? ' look' : ''), miss ? 'Not found' : s.kind === 'exact' ? 'Exact' : s.kind === 'lookalike' ? 'Look-alike' : s.kind);
+  h.appendChild(tg); b.appendChild(h);
+  if (!miss) {
+    var t = el('table', 'det');
+    (s.details || []).forEach(function (d) { if (!d.v) return; var tr = el('tr'); tr.appendChild(el('td', null, d.h)); tr.appendChild(el('td', null, d.v)); t.appendChild(tr); });
+    b.appendChild(t);
+    var a = el('div', 'acts'), l = el('a', null, 'Open in sheet (' + s.cell + ')'); l.href = sheetLink(s); l.target = 'ps-sheet'; a.appendChild(l); b.appendChild(a);
+  } else {
+    b.appendChild(el('div', null, 'Read on the phone but not in the sheet. Correct it in the box below and press Find.'));
+    var a2 = el('div', 'acts'), fx = el('button', null, 'Correct this'); fx.type = 'button';
+    fx.onclick = function () { $('findIn').value = s.text; $('findIn').focus(); $('findIn').select(); }; a2.appendChild(fx); b.appendChild(a2);
+  }
+  b.appendChild(el('div', 'meta', s.ts + ' · ' + s.source));
+  return b;
+}
+
+/* ---------- find / correct from the laptop ---------- */
+$('findForm').addEventListener('submit', function (e) {
+  e.preventDefault(); var v = $('findIn').value.trim(); if (!v) return;
+  var m = $('msgs'), mine = el('div', 'bub mine'); mine.appendChild(el('h3', null, v)); mine.appendChild(el('div', 'meta', 'Searching…'));
+  if (m.querySelector('.welcome')) m.textContent = '';
+  m.appendChild(mine); m.scrollTop = m.scrollHeight;
+  run('deskFind', [PIN, v]).then(function (r) {
+    mine.lastChild.textContent = r.matches.length ? r.matches.length + ' match(es)' : 'Not found';
+    if (!r.matches.length) { mine.classList.add('bad'); return; }
+    var hs = el('div', 'hits');
+    r.matches.slice(0, 10).forEach(function (x) {
+      var bt = el('button'); bt.type = 'button'; bt.appendChild(document.createTextNode(x.value + '  (' + x.kind + ')'));
+      bt.appendChild(el('small', null, x.sheet + ' › ' + x.a1 + (x.preview ? ' · ' + x.preview : '')));
+      bt.onclick = function () {
+        run('deskPush', [PIN, x]).then(function () { toast('Logged and sent to the sheet panel: ' + x.value + ' → ' + x.a1); });
+      };
+      hs.appendChild(bt);
+    });
+    mine.insertBefore(hs, mine.lastChild);
+    $('findIn').value = '';
+  }).catch(function () { mine.lastChild.textContent = 'Could not search. Try again.'; });
+});
+
+/* ---------- new session ---------- */
+$('newSess').onclick = function () {
+  run('newSession', [PIN]).then(function (t) {
+    scans = []; sel = null; report = null; $('sSess').textContent = 'Session from ' + t; renderList();
+    $('msgs').textContent = ''; var w = el('div', 'welcome'); w.appendChild(el('h2', null, 'New session started')); w.appendChild(document.createTextNode('Earlier scans stay in the Scan Log sheet but are not in this report.')); $('msgs').appendChild(w);
+  });
+};
+
+/* ---------- Excel / PDF report ---------- */
+function getReport() {
+  if (report) return Promise.resolve(report);
+  toast('Building the report…', 4000);
+  return run('makeReport', [PIN]).then(function (r) { report = r; return r; });
+}
+function dl(kind) {
+  var btn = kind === 'xlsx' ? $('dlX') : $('dlP'), old = btn.textContent; btn.textContent = 'Preparing…'; btn.disabled = true;
+  getReport().then(function (r) {
+    // a "report ready" message with real links (works even if the browser blocks the automatic download)
+    var m = $('msgs'); if (m.querySelector('.welcome')) m.textContent = '';
+    var b = el('div', 'bub mine'); b.appendChild(el('h3', null, r.name));
+    b.appendChild(el('div', null, r.scans + ' scans · ' + r.found + ' parts found · ' + r.missed + ' not found' + (r.notScanned != null ? ' · ' + r.notScanned + ' not yet scanned' : '')));
+    var a = el('div', 'acts');
+    [['Download Excel', r.xlsx], ['Download PDF', r.pdf], ['Open in Google Sheets', r.url]].forEach(function (p) { var l = el('a', null, p[0]); l.href = p[1]; l.target = '_blank'; l.rel = 'noopener'; a.appendChild(l); });
+    b.appendChild(a); b.appendChild(el('div', 'meta', 'Report ready'));
+    m.appendChild(b); m.scrollTop = m.scrollHeight;
+    try { window.open(r[kind], '_blank'); } catch (e) {}
+    toast((kind === 'xlsx' ? 'Excel' : 'PDF') + ' ready. If it did not download, click the link in the chat.', 6000);
+  }).catch(function (e) { toast('Could not build the report. Try again.', 5000); })
+    .then(function () { btn.textContent = old; btn.disabled = false; });
+}
+$('dlX').onclick = function () { dl('xlsx'); };
+$('dlP').onclick = function () { dl('pdf'); };
+
+start();
+</script>
+</body>
+</html>

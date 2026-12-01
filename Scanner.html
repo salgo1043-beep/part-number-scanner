@@ -37,6 +37,16 @@
   .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px}
   @keyframes s{to{transform:rotate(360deg)}}
   canvas{display:none}
+  /* viewfinder with aim box + zoom */
+  .vf{position:relative;height:58vh;max-height:480px;min-height:260px;background:#000;border-radius:10px;overflow:hidden;touch-action:none;user-select:none}
+  .vf canvas{display:block;width:100%;height:100%}
+  .aim{position:absolute;left:7%;right:7%;top:38%;height:24%;border:3px solid #fff;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+  .aim::after{content:"Part number here";position:absolute;left:50%;top:-26px;transform:translateX(-50%);color:#fff;font-size:.78rem;font-weight:600;white-space:nowrap;text-shadow:0 1px 2px #000}
+  .zoom{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .zoom input{flex:1;accent-color:var(--navy)}
+  .zoom button{font:700 1.2rem/1 system-ui;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--navy)}
+  .zoom b{min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
+  .hint{font-size:.78rem;color:var(--muted);margin:6px 0 0;text-align:center}
 </style>
 </head>
 <body>
@@ -56,7 +66,7 @@
   <section class="card">
     <label class="btn primary" for="photo">📷 Scan label (photo)<input type="file" id="photo" accept="image/*" capture="environment"></label>
     <div class="row">
-      <button class="btn" id="liveBtn" type="button">Live barcode</button>
+      <button class="btn" id="liveBtn" type="button">Live camera</button>
       <label class="btn" for="gallery">From gallery<input type="file" id="gallery" accept="image/*"></label>
     </div>
     <div id="reader" hidden></div>
@@ -64,6 +74,23 @@
       <input id="typed" placeholder="Type / scanner gun" autocapitalize="characters" spellcheck="false">
       <button class="btn" type="submit">Find</button>
     </form>
+  </section>
+
+  <section class="card" id="vfCard" hidden>
+    <h2>Put the part number inside the box</h2>
+    <div class="vf" id="vf"><canvas id="vfc"></canvas><div class="aim" id="aim"></div></div>
+    <div class="zoom">
+      <button type="button" id="zOut" aria-label="Zoom out">−</button>
+      <input type="range" id="zoom" min="0.5" max="2" step="0.1" value="1" aria-label="Zoom">
+      <button type="button" id="zIn" aria-label="Zoom in">+</button>
+      <b id="zLbl">1.0x</b>
+    </div>
+    <p class="hint">Drag the picture to move it. Pinch or use the slider to zoom (0.5x to 2x).</p>
+    <div class="row">
+      <button class="btn primary" type="button" id="readBox" style="padding:12px">Read box</button>
+      <button class="btn" type="button" id="vfClose">Close</button>
+    </div>
+    <button class="btn" type="button" id="readWhole" style="margin-top:8px;font-weight:500">Read whole picture instead</button>
   </section>
 
   <div class="status" id="status">Scan a part label. The laptop sheet jumps to the matching cell.</div>
@@ -160,6 +187,22 @@ function prep(file) {
   });
 }
 
+// black/white clean-up so the text reader sees clear characters
+function binarize(c) {
+  var g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (var i = 0; i < p.length; i += 4) { var y = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; y = y > 150 ? 255 : (y < 90 ? 0 : (y - 90) * 4.25); p[i] = p[i + 1] = p[i + 2] = y; }
+  g.putImageData(d, 0, 0); return c;
+}
+async function ocrCanvas(c, source) {
+  if (!worker) { setStatus('Loading text reader (first time only)…', '', true); worker = await Tesseract.createWorker('eng'); }
+  setStatus('Reading…', '', true);
+  var r = await worker.recognize(c);
+  var cands = candidates(r.data.text || '');
+  // short part numbers in the box: keep plain words too (e.g. "2", "A12")
+  if (source === 'photo-box') String(r.data.text || '').split(/\s+/).forEach(function (w) { var n = w.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n && cands.indexOf(n) < 0) cands.push(n); });
+  return cands;
+}
+
 async function handlePhoto(file) {
   if (!file || busy) return; busy = true;
   try {
@@ -176,19 +219,133 @@ async function handlePhoto(file) {
     if (!cands.length && window.Html5Qrcode) {
       try { setStatus('Looking for a barcode…', '', true); var code = await new Html5Qrcode('scanfile').scanFile(file, false); if (code) cands.push(code); } catch (e) {}
     }
-    // 2) OCR the label text
-    setStatus('Reading label…', '', true);
-    var pr = await prep(file);
-    if (!worker) { setStatus('Loading text reader (first time only)…', '', true); worker = await Tesseract.createWorker('eng'); }
-    var r = await worker.recognize(pr.canvas);
-    cands = cands.concat(candidates(r.data.text || ''));
-    showCands(cands);
-    if (!cands.length) { setStatus('No part number found in the photo. Retake closer, or type it.', 'warn'); return; }
-    await search('', cands, 'photo');
+    if (cands.length) { showCands(cands); await search(cands[0], cands.slice(1), 'barcode'); return; }
+    // 2) no barcode: show the photo with the aim box; the user puts the part number in the box and taps Read
+    var img = await loadImg(file);
+    vfOpen(img, false);
+    setStatus('Move / zoom the photo so the part number sits inside the box, then tap Read box.', 'warn');
   } catch (e) {
-    setStatus('Could not read the photo. Retake it or type the number.', 'bad');
+    setStatus('Could not open the photo. Retake it or type the number.', 'bad');
   } finally { busy = false; }
 }
+function loadImg(file) {
+  return new Promise(function (res, rej) {
+    var u = URL.createObjectURL(file), img = new Image();
+    img.onload = function () { res(img); };
+    img.onerror = function () { URL.revokeObjectURL(u); rej(); };
+    img.src = u;
+  });
+}
+
+/* ---------- viewfinder: aim box + zoom 0.5x-2x (photo or live camera) ---------- */
+var vf = { src: null, video: false, stream: null, z: 1, hw: 1, ox: 0, oy: 0, raf: 0, track: null, caps: null, bd: 0 };
+function vfOpen(src, isVideo) {
+  vf.src = src; vf.video = isVideo; vf.ox = 0; vf.oy = 0;
+  $('vfCard').hidden = false;
+  setZoom(1);
+  vfSize();
+  cancelAnimationFrame(vf.raf); draw();
+  $('vfCard').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function vfStop() {
+  cancelAnimationFrame(vf.raf);
+  if (vf.stream) { vf.stream.getTracks().forEach(function (t) { t.stop(); }); vf.stream = null; }
+  clearInterval(vf.bd); vf.track = null; vf.caps = null;
+  if (vf.src && !vf.video && vf.src.src) { try { URL.revokeObjectURL(vf.src.src); } catch (e) {} }
+  if (vf.src && vf.video && vf.src.remove) vf.src.remove();
+  vf.src = null; $('vfCard').hidden = true; $('liveBtn').textContent = 'Live camera';
+}
+function vfSize() {
+  var c = $('vfc'), r = $('vf').getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
+}
+window.addEventListener('resize', function () { if (vf.src) { vfSize(); if (!vf.video) draw(); } });
+function srcWH() { var s = vf.src; return vf.video ? [s.videoWidth, s.videoHeight] : [s.naturalWidth, s.naturalHeight]; }
+// where the picture is drawn: "cover" at 1x, then digital zoom (hardware zoom handled by the camera)
+function geo() {
+  var c = $('vfc'), wh = srcWH(); if (!wh[0] || !wh[1]) return null;
+  var base = Math.max(c.width / wh[0], c.height / wh[1]);
+  var k = base * (vf.z / vf.hw), dw = wh[0] * k, dh = wh[1] * k;
+  return { k: k, dx: c.width / 2 - dw / 2 + vf.ox, dy: c.height / 2 - dh / 2 + vf.oy, dw: dw, dh: dh, sw: wh[0], sh: wh[1] };
+}
+function draw() {
+  var c = $('vfc'), g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  var q = geo(); if (q) g.drawImage(vf.src, q.dx, q.dy, q.dw, q.dh);
+  if (vf.video && vf.src) vf.raf = requestAnimationFrame(draw);
+}
+function setZoom(z) {
+  z = Math.max(0.5, Math.min(2, Math.round(z * 10) / 10)); vf.z = z;
+  $('zoom').value = z; $('zLbl').textContent = z.toFixed(1) + 'x';
+  // real camera zoom where the phone supports it (only for 1x and above)
+  vf.hw = 1;
+  if (vf.video && vf.track && vf.caps && vf.caps.zoom) {
+    var hz = Math.max(vf.caps.zoom.min || 1, Math.min(vf.caps.zoom.max || 1, Math.max(1, z)));
+    vf.hw = hz;
+    vf.track.applyConstraints({ advanced: [{ zoom: hz }] }).catch(function () { vf.hw = 1; });
+  }
+  if (!vf.video) draw();
+}
+$('zoom').addEventListener('input', function () { setZoom(Number(this.value)); });
+$('zOut').onclick = function () { setZoom(vf.z - 0.1); };
+$('zIn').onclick = function () { setZoom(vf.z + 0.1); };
+$('vfClose').onclick = vfStop;
+// drag to move, pinch to zoom
+(function () {
+  var pts = {}, last = null, pinch = 0, pz = 1;
+  var el = $('vf');
+  el.addEventListener('pointerdown', function (e) { el.setPointerCapture(e.pointerId); pts[e.pointerId] = [e.clientX, e.clientY]; last = [e.clientX, e.clientY]; var k = Object.keys(pts); if (k.length === 2) { pinch = dist(); pz = vf.z; } });
+  el.addEventListener('pointermove', function (e) {
+    if (!pts[e.pointerId]) return; pts[e.pointerId] = [e.clientX, e.clientY];
+    var k = Object.keys(pts), d = window.devicePixelRatio || 1;
+    if (k.length >= 2 && pinch) { setZoom(pz * dist() / pinch); return; }
+    if (last) { vf.ox += (e.clientX - last[0]) * d; vf.oy += (e.clientY - last[1]) * d; last = [e.clientX, e.clientY]; if (!vf.video) draw(); }
+  });
+  function up(e) { delete pts[e.pointerId]; pinch = 0; var k = Object.keys(pts); last = k.length ? pts[k[0]] : null; }
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  function dist() { var k = Object.keys(pts), a = pts[k[0]], b = pts[k[1]]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; }
+})();
+// cut out exactly what is inside the aim box, at full camera/photo resolution
+function cropBox() {
+  var q = geo(); if (!q) return null;
+  var c = $('vfc'), vr = $('vf').getBoundingClientRect(), ar = $('aim').getBoundingClientRect(), d = c.width / vr.width, b = 3;
+  var bx = (ar.left - vr.left + b) * d, by = (ar.top - vr.top + b) * d, bw = (ar.width - 2 * b) * d, bh = (ar.height - 2 * b) * d;
+  var sx = (bx - q.dx) / q.k, sy = (by - q.dy) / q.k, sw = bw / q.k, sh = bh / q.k;
+  var x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(q.sw, sx + sw), y1 = Math.min(q.sh, sy + sh);
+  if (x1 - x0 < 8 || y1 - y0 < 8) return null;
+  var s = Math.max(1, Math.min(3, 1400 / (x1 - x0)));
+  var out = document.createElement('canvas'); out.width = Math.round((x1 - x0) * s); out.height = Math.round((y1 - y0) * s);
+  out.getContext('2d').drawImage(vf.src, x0, y0, x1 - x0, y1 - y0, 0, 0, out.width, out.height);
+  return out;
+}
+$('readBox').onclick = async function () {
+  if (busy || !vf.src) return; busy = true;
+  try {
+    var c = cropBox();
+    if (!c) { setStatus('The box is outside the picture. Move the picture so the part number is inside the box.', 'warn'); return; }
+    var cands = [];
+    if ('BarcodeDetector' in window) { try { (await new BarcodeDetector().detect(c)).forEach(function (x) { cands.push(x.rawValue); }); } catch (e) {} }
+    if (cands.length) { showCands(cands); await search(cands[0], cands.slice(1), 'barcode'); return; }
+    cands = await ocrCanvas(binarize(c), 'photo-box');
+    showCands(cands);
+    if (!cands.length) { setStatus('No text read in the box. Zoom in, hold steady, or type the number below.', 'warn'); $('typed').focus(); return; }
+    await search('', cands, 'photo-box');
+  } catch (e) { setStatus('Could not read the box. Try again or type the number.', 'bad'); }
+  finally { busy = false; }
+};
+$('readWhole').onclick = async function () {
+  if (busy || !vf.src) return; busy = true;
+  try {
+    var wh = srcWH(), s = Math.min(2000 / Math.max(wh[0], wh[1]), 2), c = document.createElement('canvas');
+    c.width = Math.round(wh[0] * s); c.height = Math.round(wh[1] * s);
+    c.getContext('2d').drawImage(vf.src, 0, 0, c.width, c.height);
+    var cands = await ocrCanvas(binarize(c), 'photo');
+    showCands(cands);
+    if (!cands.length) { setStatus('No part number found. Use the box, or type it.', 'warn'); return; }
+    await search('', cands, 'photo');
+  } catch (e) { setStatus('Could not read the picture. Try again or type the number.', 'bad'); }
+  finally { busy = false; }
+};
 $('photo').addEventListener('change', function (e) { handlePhoto(e.target.files[0]); e.target.value = ''; });
 $('gallery').addEventListener('change', function (e) { handlePhoto(e.target.files[0]); e.target.value = ''; });
 
@@ -214,9 +371,15 @@ async function search(text, cands, source) {
   }
   var m = res.matches;
   if (!m.length) {
-    setStatus('Not found in the sheet' + (text ? ': ' + text : '') + '. Logged as NOT FOUND.', 'bad');
-    run('logMiss', [text || (cands[0] || ''), source, PIN]).catch(function () {});
-    addRecent(text || cands[0] || '?', 'Not found');
+    // Put what was read into the Find box so it can be corrected and searched again.
+    var best = text || bestGuess(cands);
+    setStatus('Not found' + (best ? ': ' + best : '') + '. It is in the Find box below; correct it and tap Find.', 'bad');
+    run('logMiss', [best, source, PIN]).catch(function () {});
+    addRecent(best || '?', 'Not found');
+    $('typed').value = best;
+    $('typed').focus();
+    try { $('typed').select(); } catch (e) {}
+    $('typed').scrollIntoView({ block: 'center', behavior: 'smooth' });
     return;
   }
   var exact = m.filter(function (x) { return x.kind === 'exact'; });
@@ -224,6 +387,13 @@ async function search(text, cands, source) {
   if (exact.length === 1 || (m.length === 1)) { await push(exact[0] || m[0], source); }
   else setStatus(m.length + ' possible matches. Tap the right one to open it on the laptop.', 'warn');
   showHits(m, source);
+}
+// Most part-number-like word from the label: has letters and digits, longest first.
+function bestGuess(cands) {
+  var list = (cands || []).map(function (c) { return String(c || '').trim(); }).filter(Boolean);
+  var mixed = list.filter(function (c) { return /[0-9]/.test(c) && c.replace(/[^A-Za-z0-9]/g, '').length >= 4; });
+  mixed.sort(function (a, b) { return b.length - a.length; });
+  return mixed[0] || list[0] || '';
 }
 function showHits(m, source) {
   var box = $('hits'); box.textContent = ''; $('hitsCard').hidden = false;
@@ -260,21 +430,36 @@ $('typedForm').addEventListener('submit', function (e) {
   $('candCard').hidden = true; search(v, [], 'typed'); $('typed').value = ''; $('typed').focus();
 });
 
-/* ---------- live barcode camera ---------- */
+/* ---------- live camera with the aim box ---------- */
 $('liveBtn').addEventListener('click', async function () {
-  var box = $('reader');
-  if (live) { try { await live.stop(); } catch (e) {} live = null; box.hidden = true; this.textContent = 'Live barcode'; return; }
-  box.hidden = false; this.textContent = 'Stop camera';
-  var last = '', lastAt = 0;
+  if (vf.video && vf.stream) { vfStop(); return; }
+  vfStop();
   try {
-    live = new Html5Qrcode('reader');
-    await live.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 280, height: 140 } }, function (txt) {
-      var now = Date.now(); if (txt === last && now - lastAt < 4000) return; last = txt; lastAt = now;
-      $('candCard').hidden = true; search(txt, [], 'barcode');
-    });
+    var stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    var v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.srcObject = stream;
+    v.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px'; document.body.appendChild(v);
+    await v.play();
+    vf.stream = stream; vf.track = stream.getVideoTracks()[0];
+    try { vf.caps = vf.track.getCapabilities ? vf.track.getCapabilities() : null; } catch (e) { vf.caps = null; }
+    vfOpen(v, true);
+    this.textContent = 'Stop camera';
+    setStatus('Put the part number inside the box and tap Read box. Barcodes inside the box are read automatically.', '');
+    // automatic barcode reading inside the box (Android Chrome)
+    if ('BarcodeDetector' in window) {
+      var det = new BarcodeDetector(), last = '', lastAt = 0;
+      vf.bd = setInterval(async function () {
+        if (busy || !vf.video) return;
+        var c = cropBox(); if (!c) return;
+        try {
+          var r = await det.detect(c); if (!r.length) return;
+          var t = r[0].rawValue, now = Date.now(); if (t === last && now - lastAt < 4000) return; last = t; lastAt = now;
+          busy = true; try { await search(t, [], 'barcode'); } finally { busy = false; }
+        } catch (e) {}
+      }, 700);
+    }
   } catch (e) {
-    box.hidden = true; live = null; $('liveBtn').hidden = true;
-    setStatus('Live camera is blocked on this page. Use "Scan label (photo)": it reads barcodes and text.', 'warn');
+    vfStop();
+    setStatus('Live camera is blocked on this page. Use "Scan label (photo)": you get the same box and zoom on the photo.', 'warn');
   }
 });
 </script>

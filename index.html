@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f487c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Part Scanner</title>
+<style>
+  :root{--navy:#1f487c;--bg:#0f1720;--card:#16212d;--line:#26384a;--fg:#e8eef5;--muted:#93a4b6;--acc:#e8711c;--ok:#2fb36d;--bad:#ef5b4c;--warn:#f0b43c}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button,input,select{font:inherit}
+  header.top{background:var(--navy);padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:10px}
+  header.top h1{margin:0;font-size:1.05rem}
+  header.top p{margin:0;font-size:.75rem;opacity:.8}
+  header.top .v{margin-left:auto;font-size:.7rem;opacity:.7}
+  main.setup{padding:16px;max-width:520px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:.95rem;margin:0 0 10px}
+  label.f{display:block;font-size:.75rem;color:var(--muted);margin:10px 0 4px}
+  .inp{width:100%;background:#0d151d;border:1px solid var(--line);color:var(--fg);border-radius:9px;padding:11px 12px;font-size:16px}
+  .inp:focus{outline:2px solid var(--acc);border-color:transparent}
+  .note{font-size:.75rem;color:var(--muted);margin-top:8px}
+  .conn{font-size:.8rem;padding:8px 10px;border-radius:8px;background:#0d151d;color:var(--muted)}
+  .conn.ok{color:var(--ok)} .conn.bad{color:var(--bad)}
+  .big{width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;font-size:1.05rem;padding:15px;margin-top:4px}
+  .big:disabled{opacity:.5}
+  .foot{text-align:center;color:var(--muted);font-size:.72rem;padding:10px 0 calc(env(safe-area-inset-bottom) + 10px)}
+
+  /* ---------- camera screen ---------- */
+  #scan{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
+  .sbar{position:absolute;top:0;left:0;right:0;z-index:3;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:flex;align-items:center;gap:8px;background:linear-gradient(#000c,#0000)}
+  .sbar .t{flex:1;min-width:0;font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .pill{border:0;border-radius:9px;padding:7px 11px;font-weight:700;font-size:.8rem;background:#ffffff26;color:#fff}
+  .pill.acc{background:var(--acc)}
+  #vf{position:relative;flex:1;overflow:hidden;touch-action:none}
+  #vf canvas{display:block;width:100%;height:100%}
+  .aim{position:absolute;left:8%;right:8%;top:24%;height:17%;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.42);pointer-events:none}
+  .aimtxt{position:absolute;left:0;right:0;top:calc(24% + 17% + 12px);text-align:center;color:#fff;font-size:.8rem;text-shadow:0 1px 3px #000;pointer-events:none;padding:0 20px}
+  .ctrl{flex:none;background:#000;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px)}
+  .zoom{display:flex;align-items:center;gap:10px;background:#ffffff1a;border-radius:12px;padding:8px 12px}
+  .zoom b{min-width:40px;font-size:.85rem}
+  .zoom input{flex:1;accent-color:#fff}
+  .stat{font-size:.78rem;color:var(--muted);margin:8px 2px;min-height:2.4em}
+  .stat.ok{color:var(--ok)} .stat.bad{color:var(--bad)} .stat.warn{color:var(--warn)}
+  .row3{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+  .row3 .col{display:flex;flex-direction:column;gap:8px}
+  .row3 .col.r{align-items:flex-end}
+  .sbtn{border:0;border-radius:10px;padding:9px 12px;background:#ffffff1f;color:#fff;font-weight:700;font-size:.8rem}
+  .sbtn.on{background:#fff;color:#000}
+  .shutter{width:74px;height:74px;border-radius:50%;border:5px solid #ffffff55;background:#fff;background-clip:padding-box}
+  .shutter:active{transform:scale(.94)}
+  .shutter.busy{background:#bbb}
+  .count{font-size:.75rem;color:var(--muted)}
+
+  /* result sheet */
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-radius:16px 16px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);box-shadow:0 -10px 30px #0008;max-height:70vh;overflow:auto}
+  .sheet h3{margin:0 0 4px;font-size:1.15rem;letter-spacing:.03em}
+  .tag{display:inline-block;font-size:.7rem;font-weight:800;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:3px;background:#2fb36d33;color:var(--ok)}
+  .tag.bad{background:#ef5b4c33;color:var(--bad)} .tag.warn{background:#f0b43c33;color:var(--warn)}
+  .det{font-size:.85rem;color:var(--muted);margin:6px 0}
+  .hit{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:#0d151d}
+  .hit b{display:block}
+  .hit small{color:var(--muted)}
+  .row2{display:flex;gap:8px;margin-top:12px}
+  .row2 button{flex:1}
+  .btn2{border:1px solid var(--line);background:#0d151d;color:var(--fg);border-radius:10px;padding:12px;font-weight:700}
+  .btn2.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+  .fix{display:flex;gap:8px;margin-top:10px}
+  .fix input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.04em}
+
+  /* finish */
+  ul.list{list-style:none;margin:0;padding:0}
+  ul.list li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.88rem}
+  ul.list li span:last-child{color:var(--muted);text-align:right}
+  .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .sum div{background:#0d151d;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+  .sum b{display:block;font-size:1.4rem}
+  .sum small{color:var(--muted);font-size:.72rem}
+</style>
+</head>
+<body>
+
+<!-- ============ SETUP ============ -->
+<section id="setup">
+  <header class="top"><div><h1>Part Scanner</h1><p>Part number physical verification</p></div><span class="v">v2.0</span></header>
+  <main class="setup">
+    <div class="card">
+      <h2>Start a scan session</h2>
+      <div class="conn" id="conn">Connecting to the sheet…</div>
+      <label class="f" for="pin">PIN (from the laptop panel)</label>
+      <input class="inp" id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+      <label class="f" for="loc">Location / store</label>
+      <input class="inp" id="loc" list="locList" placeholder="e.g. Moti Nagar parts store" autocomplete="off">
+      <datalist id="locList"></datalist>
+      <label class="f" for="area">Area / rack (optional)</label>
+      <input class="inp" id="area" placeholder="e.g. Rack A" autocomplete="off">
+      <label class="f" for="who">Your name</label>
+      <input class="inp" id="who" placeholder="Your name" autocomplete="off">
+      <label class="f" for="dt">Date</label>
+      <input class="inp" id="dt" type="date">
+      <p class="note">The phone remembers these for next time. Each scan is saved in the sheet's Scan Log with your name and area.</p>
+    </div>
+    <button class="big" id="start" type="button">Start scanning</button>
+    <div class="foot">salgo1043-beep.github.io · Part Scanner</div>
+  </main>
+</section>
+
+<!-- ============ CAMERA ============ -->
+<section id="scan" hidden>
+  <div class="sbar">
+    <button class="pill" id="home" type="button">⌂ Home</button>
+    <div class="t" id="sTitle">Parts</div>
+    <button class="pill acc" id="finish" type="button">Finish ✓</button>
+  </div>
+  <div id="vf"><canvas id="vfc"></canvas><div class="aim" id="aim"></div><div class="aimtxt">Fit the part number inside the box, then tap the white button</div></div>
+  <div class="ctrl">
+    <div class="zoom"><b id="zLbl">1.0x</b><input type="range" id="zoom" min="0.5" max="2" step="0.1" value="1" aria-label="Zoom"></div>
+    <div class="stat" id="stat">Starting camera…</div>
+    <div class="row3">
+      <div class="col">
+        <button class="sbtn" id="photoBtn" type="button">Photo</button>
+        <button class="sbtn" id="torch" type="button">Torch</button>
+      </div>
+      <button class="shutter" id="shutter" type="button" aria-label="Read the box"></button>
+      <div class="col r">
+        <button class="sbtn" id="manual" type="button">Manual add</button>
+        <span class="count" id="count">0 parts</span>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+</section>
+
+<!-- result sheet -->
+<div class="sheet" id="sheet" hidden></div>
+
+<!-- ============ FINISH ============ -->
+<section id="done" hidden>
+  <header class="top"><div><h1>Session finished</h1><p id="dSub"></p></div></header>
+  <main class="setup">
+    <div class="sum"><div><b id="nFound">0</b><small>Found</small></div><div><b id="nMiss">0</b><small>Not found</small></div><div><b id="nAll">0</b><small>Total scans</small></div></div>
+    <div class="card"><h2>Scanned in this session</h2><ul class="list" id="dList"></ul></div>
+    <div class="card"><h2>Excel / PDF</h2><p class="note" style="margin:0">Every scan is already in the Google Sheet. Open the laptop desk page and tap <b>⬇ Excel</b> or <b>⬇ PDF</b> to download the report.</p></div>
+    <button class="big" id="again" type="button">Start another session</button>
+  </main>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbzjRxcSWQaOaBc-Nz7mmctr1tscoC6zsalb9JzZePT1SO2B5Xo4wKQ_GCbdJABBcbaR5Q/exec';
+var $ = function (id) { return document.getElementById(id); };
+function store(k, v) { try { if (v === undefined) return localStorage.getItem('ps2-' + k) || ''; localStorage.setItem('ps2-' + k, v); } catch (e) { return ''; } }
+function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+
+/* ---------- talk to the Google Sheet ---------- */
+function api(action, body) {
+  body = body || {}; body.action = action; body.pin = $('pin').value.trim(); body.who = who();
+  return fetch(API, { method: 'POST', body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.error || 'Error'); return j.data; });
+}
+function who() { var w = $('who').value.trim(), a = $('area').value.trim(), l = $('loc').value.trim(); return [w, l, a].filter(Boolean).join(' @ '); }
+
+/* ---------- setup ---------- */
+['pin', 'loc', 'area', 'who'].forEach(function (k) { $(k).value = store(k); $(k).addEventListener('change', function () { store(k, $(k).value.trim()); }); });
+$('dt').valueAsDate = new Date();
+(function () { var l = []; try { l = JSON.parse(store('locs') || '[]'); } catch (e) {} l.forEach(function (x) { var o = el('option'); o.value = x; $('locList').appendChild(o); }); })();
+function connect() {
+  if (!$('pin').value.trim()) { $('conn').className = 'conn'; $('conn').textContent = 'Enter the PIN to connect.'; return Promise.resolve(false); }
+  $('conn').className = 'conn'; $('conn').textContent = 'Connecting to the sheet…';
+  return api('info').then(function (i) {
+    $('conn').className = 'conn ok'; $('conn').textContent = '✓ Connected: ' + i.name + (i.sheet ? ' › ' + i.sheet : ''); return true;
+  }).catch(function (e) {
+    $('conn').className = 'conn bad';
+    $('conn').textContent = /PIN_REQUIRED/.test(e.message) ? 'Wrong PIN. Check the PIN in the laptop panel.' : 'Could not reach the sheet. Check the internet.';
+    return false;
+  });
+}
+$('pin').addEventListener('change', connect);
+connect();
+
+var session = [];
+$('start').onclick = function () {
+  var b = this; b.disabled = true;
+  connect().then(function (ok) {
+    b.disabled = false; if (!ok) { $('pin').focus(); return; }
+    var l = $('loc').value.trim();
+    if (l) { var ls = []; try { ls = JSON.parse(store('locs') || '[]'); } catch (e) {} if (ls.indexOf(l) < 0) { ls.unshift(l); store('locs', JSON.stringify(ls.slice(0, 10))); } }
+    session = []; updCount();
+    $('sTitle').textContent = (l || 'Parts') + ($('area').value.trim() ? ' · ' + $('area').value.trim() : '') + ' · ' + new Date($('dt').value || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    $('setup').hidden = true; $('done').hidden = true; $('scan').hidden = false;
+    startCam();
+  });
+};
+
+/* ---------- camera + aim box + zoom 0.5x-2x ---------- */
+var vf = { src: null, video: false, stream: null, track: null, caps: null, z: 1, hw: 1, ox: 0, oy: 0, raf: 0, bd: 0, torch: false };
+var busy = false, worker = null;
+function setStat(t, c) { var s = $('stat'); s.className = 'stat ' + (c || ''); s.textContent = t; }
+function startCam() {
+  stopCam();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { noCam(); return; }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+    .then(function (stream) {
+      var v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.srcObject = stream;
+      v.style.cssText = 'position:fixed;left:-9999px;width:2px;height:2px'; document.body.appendChild(v);
+      return v.play().then(function () {
+        vf.stream = stream; vf.track = stream.getVideoTracks()[0];
+        try { vf.caps = vf.track.getCapabilities ? vf.track.getCapabilities() : null; } catch (e) { vf.caps = null; }
+        $('torch').hidden = !(vf.caps && vf.caps.torch);
+        show(v, true);
+        setStat(worker ? 'Reader ready. Point at a part number and tap the white button.' : 'Point at a part number and tap the white button. (First read loads the text reader.)');
+        autoBarcode();
+      });
+    }).catch(noCam);
+}
+function noCam() { setStat('Live camera not allowed. Tap "Photo" to take a picture; the same box and zoom work on the photo.', 'warn'); }
+function stopCam() {
+  cancelAnimationFrame(vf.raf); clearInterval(vf.bd);
+  if (vf.stream) vf.stream.getTracks().forEach(function (t) { t.stop(); });
+  if (vf.video && vf.src && vf.src.remove) vf.src.remove();
+  vf.stream = null; vf.track = null; vf.src = null; vf.video = false; vf.torch = false; $('torch').classList.remove('on');
+}
+function show(src, isVideo) { vf.src = src; vf.video = isVideo; vf.ox = 0; vf.oy = 0; size(); setZoom(1); cancelAnimationFrame(vf.raf); draw(); }
+function size() { var c = $('vfc'), r = $('vf').getBoundingClientRect(), d = window.devicePixelRatio || 1; c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+window.addEventListener('resize', function () { if (vf.src) { size(); if (!vf.video) draw(); } });
+function wh() { var s = vf.src; return vf.video ? [s.videoWidth, s.videoHeight] : [s.naturalWidth, s.naturalHeight]; }
+function geo() {
+  var c = $('vfc'), w = wh(); if (!w[0] || !w[1]) return null;
+  var base = Math.max(c.width / w[0], c.height / w[1]), k = base * (vf.z / vf.hw), dw = w[0] * k, dh = w[1] * k;
+  return { k: k, dx: c.width / 2 - dw / 2 + vf.ox, dy: c.height / 2 - dh / 2 + vf.oy, dw: dw, dh: dh, sw: w[0], sh: w[1] };
+}
+function draw() {
+  var c = $('vfc'), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  var q = vf.src && geo(); if (q) g.drawImage(vf.src, q.dx, q.dy, q.dw, q.dh);
+  if (vf.video && vf.src) vf.raf = requestAnimationFrame(draw);
+}
+function setZoom(z) {
+  z = Math.max(0.5, Math.min(2, Math.round(z * 10) / 10)); vf.z = z; $('zoom').value = z; $('zLbl').textContent = z.toFixed(1) + 'x';
+  vf.hw = 1;
+  if (vf.video && vf.track && vf.caps && vf.caps.zoom) {
+    var hz = Math.max(vf.caps.zoom.min || 1, Math.min(vf.caps.zoom.max || 1, Math.max(1, z))); vf.hw = hz;
+    vf.track.applyConstraints({ advanced: [{ zoom: hz }] }).catch(function () { vf.hw = 1; });
+  }
+  if (!vf.video) draw();
+}
+$('zoom').addEventListener('input', function () { setZoom(Number(this.value)); });
+(function () { // drag to move, pinch to zoom
+  var pts = {}, last = null, pinch = 0, pz = 1, el2 = $('vf');
+  function dist() { var k = Object.keys(pts), a = pts[k[0]], b = pts[k[1]]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; }
+  el2.addEventListener('pointerdown', function (e) { el2.setPointerCapture(e.pointerId); pts[e.pointerId] = [e.clientX, e.clientY]; last = [e.clientX, e.clientY]; if (Object.keys(pts).length === 2) { pinch = dist(); pz = vf.z; } });
+  el2.addEventListener('pointermove', function (e) {
+    if (!pts[e.pointerId]) return; pts[e.pointerId] = [e.clientX, e.clientY];
+    if (Object.keys(pts).length >= 2 && pinch) { setZoom(pz * dist() / pinch); return; }
+    var d = window.devicePixelRatio || 1;
+    if (last) { vf.ox += (e.clientX - last[0]) * d; vf.oy += (e.clientY - last[1]) * d; last = [e.clientX, e.clientY]; if (!vf.video) draw(); }
+  });
+  function up(e) { delete pts[e.pointerId]; pinch = 0; var k = Object.keys(pts); last = k.length ? pts[k[0]] : null; }
+  el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up);
+})();
+function crop() {
+  var q = geo(); if (!q) return null;
+  var c = $('vfc'), vr = $('vf').getBoundingClientRect(), ar = $('aim').getBoundingClientRect(), d = c.width / vr.width, b = 3;
+  var bx = (ar.left - vr.left + b) * d, by = (ar.top - vr.top + b) * d, bw = (ar.width - 2 * b) * d, bh = (ar.height - 2 * b) * d;
+  var sx = (bx - q.dx) / q.k, sy = (by - q.dy) / q.k, sw = bw / q.k, sh = bh / q.k;
+  var x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(q.sw, sx + sw), y1 = Math.min(q.sh, sy + sh);
+  if (x1 - x0 < 8 || y1 - y0 < 8) return null;
+  var s = Math.max(1, Math.min(3, 1400 / (x1 - x0))), out = document.createElement('canvas');
+  out.width = Math.round((x1 - x0) * s); out.height = Math.round((y1 - y0) * s);
+  out.getContext('2d').drawImage(vf.src, x0, y0, x1 - x0, y1 - y0, 0, 0, out.width, out.height);
+  return out;
+}
+function binarize(c) {
+  var g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (var i = 0; i < p.length; i += 4) { var y = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; y = y > 150 ? 255 : (y < 90 ? 0 : (y - 90) * 4.25); p[i] = p[i + 1] = p[i + 2] = y; }
+  g.putImageData(d, 0, 0); return c;
+}
+function words(text) {
+  var out = [], seen = {};
+  function add(t) { var n = String(t).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n && n.length <= 25 && !seen[n]) { seen[n] = 1; out.push(n); } }
+  String(text || '').split(/\n+/).forEach(function (line) {
+    var w = line.trim().split(/\s+/).filter(Boolean);
+    w.forEach(function (x, i) { add(x); x.split(/[\/,;:]/).forEach(add); if (w[i + 1]) add(x + w[i + 1]); if (w[i + 2]) add(x + w[i + 1] + w[i + 2]); });
+    add(line);
+  });
+  return out.slice(0, 60);
+}
+
+/* ---------- read the box ---------- */
+$('shutter').onclick = function () { readBox(); };
+function readBox() {
+  if (busy || !vf.src) return;
+  var c = crop(); if (!c) { setStat('The box is outside the picture. Move or zoom so the part number is inside the box.', 'warn'); return; }
+  busy = true; $('shutter').classList.add('busy'); if (navigator.vibrate) navigator.vibrate(30);
+  var p = Promise.resolve([]);
+  if ('BarcodeDetector' in window) p = new BarcodeDetector().detect(c).then(function (r) { return r.map(function (x) { return x.rawValue; }); }).catch(function () { return []; });
+  p.then(function (codes) {
+    if (codes.length) return { text: codes[0], cands: codes.slice(1), src: 'barcode' };
+    setStat(worker ? 'Reading…' : 'Loading the text reader (first time only)…');
+    var w = worker ? Promise.resolve(worker) : Tesseract.createWorker('eng').then(function (x) { worker = x; return x; });
+    return w.then(function (wk) { setStat('Reading…'); return wk.recognize(binarize(c)); }).then(function (r) { return { text: '', cands: words(r.data.text), src: 'photo-box', raw: (r.data.text || '').trim() }; });
+  }).then(function (res) {
+    if (!res.text && !res.cands.length) { setStat('No text read in the box. Zoom in, hold steady, or use Manual add.', 'warn'); return; }
+    return find(res.text, res.cands, res.src, res.raw);
+  }).catch(function () { setStat('Could not read. Try again or use Manual add.', 'bad'); })
+    .then(function () { busy = false; $('shutter').classList.remove('busy'); });
+}
+function find(text, cands, src, raw) {
+  setStat('Checking the sheet…');
+  return api('find', { text: text, candidates: cands, source: src }).then(function (r) {
+    var m = r.matches;
+    if (!m.length) {
+      var best = text || bestGuess(cands) || raw || '';
+      api('miss', { text: best, source: src }).catch(function () {});
+      session.push({ v: best, ok: false, t: new Date() }); updCount();
+      setStat('Not found: ' + best, 'bad');
+      sheetMiss(best); return;
+    }
+    var exact = m.filter(function (x) { return x.kind === 'exact'; });
+    if (exact.length === 1 || m.length === 1) return push(exact[0] || m[0], src);
+    setStat(m.length + ' possible matches. Pick the right one.', 'warn');
+    sheetPick(m, src);
+  }).catch(function (e) {
+    setStat(/PIN_REQUIRED/.test(e.message) ? 'PIN changed. Go Home and enter the new PIN.' : 'Sheet not reachable. Check the internet.', 'bad');
+  });
+}
+function bestGuess(c) {
+  var l = (c || []).filter(function (x) { return /[0-9]/.test(x) && x.length >= 4; }).sort(function (a, b) { return b.length - a.length; });
+  return l[0] || (c || [])[0] || '';
+}
+function push(x, src) {
+  return api('push', { m: x, source: src }).then(function () {
+    session.push({ v: x.value, ok: true, where: x.sheet + ' › ' + x.a1, t: new Date() }); updCount();
+    setStat('✓ ' + x.value + ' → ' + x.sheet + ' › ' + x.a1 + ' (opened on the laptop)', 'ok');
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    sheetFound(x);
+  }).catch(function () { setStat('Could not send to the sheet. Try again.', 'bad'); });
+}
+function updCount() { var n = session.filter(function (s) { return s.ok; }).length; $('count').textContent = n + ' part' + (n === 1 ? '' : 's') + (session.length > n ? ' · ' + (session.length - n) + ' not found' : ''); }
+
+/* ---------- result sheets ---------- */
+function closeSheet() { $('sheet').hidden = true; $('sheet').textContent = ''; }
+function sheetFound(x) {
+  var s = $('sheet'); s.textContent = '';
+  var h = el('h3', null, x.value); h.appendChild(el('span', 'tag' + (x.kind === 'exact' ? '' : ' warn'), x.kind === 'exact' ? 'Found' : 'Look-alike')); s.appendChild(h);
+  s.appendChild(el('div', 'det', x.sheet + ' › ' + x.a1 + (x.preview ? ' · ' + x.preview : '')));
+  var r = el('div', 'row2'), b = el('button', 'btn2 acc', 'Next part'); b.type = 'button'; b.onclick = closeSheet; r.appendChild(b); s.appendChild(r);
+  s.hidden = false; clearTimeout(s._t); s._t = setTimeout(closeSheet, 2500);
+}
+function sheetPick(m, src) {
+  var s = $('sheet'); s.textContent = ''; clearTimeout(s._t);
+  s.appendChild(el('h3', null, 'Which one?'));
+  m.slice(0, 8).forEach(function (x) {
+    var d = el('div', 'hit'); d.appendChild(el('b', null, x.value + '  (' + x.kind + ')')); d.appendChild(el('small', null, x.sheet + ' › ' + x.a1 + (x.preview ? ' · ' + x.preview : '')));
+    d.onclick = function () { closeSheet(); push(x, src); }; s.appendChild(d);
+  });
+  var r = el('div', 'row2'), b = el('button', 'btn2', 'Cancel'); b.type = 'button'; b.onclick = closeSheet; r.appendChild(b); s.appendChild(r);
+  s.hidden = false;
+}
+function sheetMiss(best, title) {
+  var s = $('sheet'); s.textContent = ''; clearTimeout(s._t);
+  var h = el('h3', null, title || (best || 'Nothing read')); if (!title) h.appendChild(el('span', 'tag bad', 'Not found')); s.appendChild(h);
+  s.appendChild(el('div', 'det', title ? 'Type the part number and tap Find.' : 'Correct the number below and tap Find.'));
+  var f = el('form', 'fix'); f.setAttribute('autocomplete', 'off');
+  var i = el('input', 'inp'); i.value = best || ''; i.placeholder = 'Part number'; i.setAttribute('autocapitalize', 'characters'); i.spellcheck = false;
+  var b = el('button', 'btn2 acc', 'Find'); b.type = 'submit';
+  f.appendChild(i); f.appendChild(b); s.appendChild(f);
+  f.onsubmit = function (e) { e.preventDefault(); var v = i.value.trim(); if (!v) return; closeSheet(); busy = true; find(v, [], 'typed').then(function () { busy = false; }); };
+  var r = el('div', 'row2'), c = el('button', 'btn2', 'Cancel'); c.type = 'button'; c.onclick = closeSheet; r.appendChild(c); s.appendChild(r);
+  s.hidden = false; setTimeout(function () { i.focus(); i.select(); }, 50);
+}
+$('manual').onclick = function () { sheetMiss('', 'Manual add'); };
+
+/* ---------- torch / photo fallback ---------- */
+$('torch').onclick = function () {
+  if (!vf.track) return; vf.torch = !vf.torch;
+  vf.track.applyConstraints({ advanced: [{ torch: vf.torch }] }).catch(function () { vf.torch = false; });
+  this.classList.toggle('on', vf.torch);
+};
+$('photoBtn').onclick = function () { $('photoIn').click(); };
+$('photoIn').addEventListener('change', function (e) {
+  var f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  var img = new Image(); img.onload = function () { stopCam(); show(img, false); setStat('Move / zoom the photo so the part number is in the box, then tap the white button.'); };
+  img.src = URL.createObjectURL(f);
+});
+function autoBarcode() {
+  if (!('BarcodeDetector' in window)) return;
+  var det = new BarcodeDetector(), last = '', at = 0;
+  vf.bd = setInterval(function () {
+    if (busy || !vf.video || !$('sheet').hidden) return;
+    var c = crop(); if (!c) return;
+    det.detect(c).then(function (r) {
+      if (!r.length || busy) return; var t = r[0].rawValue, now = Date.now(); if (t === last && now - at < 4000) return; last = t; at = now;
+      busy = true; find(t, [], 'barcode').then(function () { busy = false; });
+    }).catch(function () {});
+  }, 700);
+}
+
+/* ---------- home / finish ---------- */
+$('home').onclick = function () { stopCam(); closeSheet(); $('scan').hidden = true; $('setup').hidden = false; };
+$('finish').onclick = function () {
+  stopCam(); closeSheet(); $('scan').hidden = true; $('done').hidden = false;
+  var f = session.filter(function (s) { return s.ok; }).length;
+  $('nFound').textContent = f; $('nMiss').textContent = session.length - f; $('nAll').textContent = session.length;
+  $('dSub').textContent = $('sTitle').textContent;
+  var ul = $('dList'); ul.textContent = '';
+  if (!session.length) ul.appendChild(el('li', null, 'No scans.'));
+  session.forEach(function (s) { var li = el('li'); li.appendChild(el('span', null, (s.ok ? '✓ ' : '✕ ') + s.v)); li.appendChild(el('span', null, s.ok ? s.where : 'Not found')); ul.appendChild(li); });
+};
+$('again').onclick = function () { $('done').hidden = true; $('setup').hidden = false; };
+</script>
+</body>
+</html>

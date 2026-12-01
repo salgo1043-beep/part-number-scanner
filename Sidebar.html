@@ -26,10 +26,24 @@
   .row{display:flex;gap:6px;margin-top:8px}
   .row input{flex:1}
   .note{font-size:11px;color:var(--muted)}
+  .ask{border:2px solid #c55a11;background:#fff4ec;border-radius:8px;padding:10px;margin-bottom:10px}
+  .ask b{display:block;font-size:14px;margin-bottom:2px}
+  .ask .opt{display:flex;width:100%;text-align:left;gap:8px;align-items:baseline;margin-top:6px;background:#fff;color:var(--fg);border:1px solid var(--line);font-weight:normal}
+  .ask .opt.sug{border:2px solid var(--ok)}
+  .ask .opt .l{font-weight:bold;color:var(--navy);min-width:22px}
+  .ask .opt small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
+  <div class="ask" id="ask" hidden>
+    <b>New data pasted</b>
+    <span class="note" id="askInfo"></span>
+    <div style="margin-top:6px;font-weight:bold">Which column has the part number?</div>
+    <div id="askOpts"></div>
+  </div>
+
   <div class="live" id="live"><span class="dot"></span><span id="liveTxt">Listening for scans…</span></div>
+  <a id="deskLink" target="_blank" style="display:none;margin-top:8px;text-align:center;padding:8px;border:1px solid var(--navy);border-radius:6px;color:var(--navy);font-weight:bold;text-decoration:none">Open desk page (scans + Excel / PDF)</a>
 
   <div class="last" id="last" hidden><small>Last scan</small><b id="lastVal"></b><small id="lastWhere"></small><small id="lastPrev"></small></div>
 
@@ -43,7 +57,7 @@
   <h2>Phone link</h2>
   <div id="qr"></div>
   <div class="url" id="url">Loading…</div>
-  <div class="note">Open this on the phone while signed in to the same Google account.</div>
+  <div class="note">Scan this QR with the phone camera. No Google sign-in needed; enter the Phone PIN once (set it below).</div>
 
   <h2>Settings</h2>
   <label>Search in sheet<select id="sSheet"><option value="">All sheets</option></select></label>
@@ -56,11 +70,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 var $ = function (id) { return document.getElementById(id); };
-var lastId = 0, hist = [];
+var lastId = 0, hist = [], lastMiss = null;
 
 google.script.run.withSuccessHandler(function (i) {
   $('url').textContent = i.url || 'Not deployed yet: Deploy > New deployment > Web app.';
-  if (i.url && window.QRCode) new QRCode($('qr'), { text: i.url, width: 170, height: 170 });
+  if (i.url) { var d = $('deskLink'); d.href = i.url + '?page=desk'; d.style.display = 'block'; }
+  var phone = i.phone || i.url;
+  if (phone) $('url').textContent = phone;
+  if (phone && window.QRCode) new QRCode($('qr'), { text: phone, width: 170, height: 170 });
   i.sheets.forEach(function (n) { var o = document.createElement('option'); o.value = o.textContent = n; $('sSheet').appendChild(o); });
   $('sSheet').value = i.settings.sheet || ''; $('sCols').value = i.settings.columns || '';
   $('sHead').value = i.settings.headerRow; $('sHi').checked = !!i.settings.highlight; $('sPin').value = i.settings.pin || '';
@@ -86,11 +103,50 @@ function addHist(s) {
   });
 }
 
+function showAsk(a) {
+  $('askInfo').textContent = a.rows + ' row(s) in sheet "' + a.sheet + '".';
+  var box = $('askOpts'); box.textContent = '';
+  function opt(letter, title, sub, sug) {
+    var b = document.createElement('button'); b.className = 'opt' + (sug ? ' sug' : '');
+    var l = document.createElement('span'); l.className = 'l'; l.textContent = letter;
+    var t = document.createElement('span'); t.style.minWidth = '0';
+    t.textContent = title;
+    if (sub) { var s = document.createElement('small'); s.textContent = ' e.g. ' + sub; t.appendChild(document.createElement('br')); t.appendChild(s); }
+    b.appendChild(l); b.appendChild(t);
+    b.onclick = function () {
+      box.textContent = 'Saving…';
+      google.script.run.withSuccessHandler(function (st) {
+        $('ask').hidden = true;
+        $('sSheet').value = st.sheet || ''; $('sCols').value = st.columns || '';
+        $('qMsg').textContent = st.columns ? 'Part numbers: column ' + st.columns + ' of "' + st.sheet + '"' : 'Searching all columns of "' + st.sheet + '"';
+      }).setPartColumn(a.sheet, letter === 'All' ? '' : letter);
+    };
+    box.appendChild(b);
+  }
+  a.cols.forEach(function (c) {
+    opt(c.letter, (c.name || '(no heading)') + (c.letter === a.suggest ? '  ✓ suggested' : ''), c.sample, c.letter === a.suggest);
+  });
+  opt('All', 'Search every column', '', false);
+  $('ask').hidden = false;
+  window.scrollTo(0, 0);
+}
+
 function tick(init) {
   google.script.run
     .withSuccessHandler(function (r) {
       $('live').style.background = ''; $('liveTxt').textContent = 'Listening for scans…';
-      if (r) { if (r.isNew) { showScan(r.scan); addHist(r.scan); } lastId = r.id; }
+      if (r) {
+        if (r.isNew && r.scan) { showScan(r.scan); addHist(r.scan); } lastId = r.id; if (r.ask) showAsk(r.ask);
+        if (r.miss) {
+          if (init || lastMiss === null) lastMiss = r.miss.id;
+          else if (r.miss.id > lastMiss) {
+            lastMiss = r.miss.id;
+            $('q').value = r.miss.text; $('q').focus(); $('q').select();
+            $('qMsg').textContent = 'Phone scan not found: "' + r.miss.text + '". Correct it above and press Go.';
+            $('qMsg').style.color = 'var(--bad)';
+          }
+        } else if (lastMiss === null) lastMiss = 0;
+      }
       setTimeout(function () { tick(false); }, 1500);
     })
     .withFailureHandler(function () {
@@ -102,7 +158,7 @@ function tick(init) {
 tick(true);
 
 function laptopSearch() {
-  var v = $('q').value.trim(); if (!v) return; $('qMsg').textContent = 'Searching…';
+  var v = $('q').value.trim(); if (!v) return; $('qMsg').style.color = ''; $('qMsg').textContent = 'Searching…';
   google.script.run.withSuccessHandler(function (r) {
     $('qMsg').textContent = r.matches.length ? r.matches.length + ' match(es); opened ' + r.matches[0].sheet + '!' + r.matches[0].a1 : 'Not found';
   }).searchFromSidebar(v);
