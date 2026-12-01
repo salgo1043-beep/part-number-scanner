@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root{--navy:#1f487c;--fg:#17202b;--muted:#5b6778;--line:#d7dde6;--ok:#1d7a46;--okbg:#e1f2e8;--bad:#b42318}
+  body{margin:0;padding:12px;font:13px/1.45 Arial,sans-serif;color:var(--fg)}
+  h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px}
+  .live{display:flex;align-items:center;gap:8px;font-weight:bold;padding:8px 10px;border-radius:6px;background:var(--okbg);color:var(--ok)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:p 1.5s infinite}
+  @keyframes p{50%{opacity:.25}}
+  .last{border:2px solid var(--navy);border-radius:8px;padding:10px;margin-top:8px}
+  .last b{font-size:16px;display:block}
+  .last small{color:var(--muted);display:block}
+  #qr{display:flex;justify-content:center;padding:8px;background:#fff}
+  .url{font-size:11px;word-break:break-all;color:var(--muted);margin-top:4px}
+  label{display:block;margin-top:8px;color:var(--muted);font-size:12px}
+  select,input[type=text],input[type=number]{width:100%;box-sizing:border-box;padding:6px;border:1px solid var(--line);border-radius:5px;font:inherit;margin-top:2px}
+  button{font:inherit;font-weight:bold;padding:7px 12px;border-radius:5px;border:1px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer}
+  button.sec{background:#fff;color:var(--navy)}
+  ul{list-style:none;padding:0;margin:0}
+  li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+  li span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  li button{padding:3px 8px;font-size:11px}
+  .row{display:flex;gap:6px;margin-top:8px}
+  .row input{flex:1}
+  .note{font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body>
+  <div class="live" id="live"><span class="dot"></span><span id="liveTxt">Listening for scans…</span></div>
+
+  <div class="last" id="last" hidden><small>Last scan</small><b id="lastVal"></b><small id="lastWhere"></small><small id="lastPrev"></small></div>
+
+  <h2>Search from laptop</h2>
+  <div class="row"><input type="text" id="q" placeholder="Part number"><button id="qBtn">Go</button></div>
+  <div class="note" id="qMsg"></div>
+
+  <h2>Recent scans</h2>
+  <ul id="hist"><li><span class="note">None yet</span></li></ul>
+
+  <h2>Phone link</h2>
+  <div id="qr"></div>
+  <div class="url" id="url">Loading…</div>
+  <div class="note">Open this on the phone while signed in to the same Google account.</div>
+
+  <h2>Settings</h2>
+  <label>Search in sheet<select id="sSheet"><option value="">All sheets</option></select></label>
+  <label>Part number column(s), e.g. B or B,D (blank = all columns)<input type="text" id="sCols"></label>
+  <label>Header row (for row details)<input type="number" id="sHead" min="0" value="1"></label>
+  <label>Phone PIN (asked once on the phone; blank = no PIN)<input type="text" id="sPin" inputmode="numeric" maxlength="8"></label>
+  <label><input type="checkbox" id="sHi"> Fill the scanned row green (marks it as found)</label>
+  <div class="row"><button id="save" class="sec">Save settings</button><span class="note" id="saved"></span></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var lastId = 0, hist = [];
+
+google.script.run.withSuccessHandler(function (i) {
+  $('url').textContent = i.url || 'Not deployed yet: Deploy > New deployment > Web app.';
+  if (i.url && window.QRCode) new QRCode($('qr'), { text: i.url, width: 170, height: 170 });
+  i.sheets.forEach(function (n) { var o = document.createElement('option'); o.value = o.textContent = n; $('sSheet').appendChild(o); });
+  $('sSheet').value = i.settings.sheet || ''; $('sCols').value = i.settings.columns || '';
+  $('sHead').value = i.settings.headerRow; $('sHi').checked = !!i.settings.highlight; $('sPin').value = i.settings.pin || '';
+}).getInfo();
+
+$('save').onclick = function () {
+  google.script.run.withSuccessHandler(function () { $('saved').textContent = 'Saved'; setTimeout(function () { $('saved').textContent = ''; }, 2000); })
+    .saveSettings({ sheet: $('sSheet').value, columns: $('sCols').value.trim(), headerRow: Number($('sHead').value) || 0, highlight: $('sHi').checked, color: '#c6efce', pin: $('sPin').value.trim() });
+};
+
+function showScan(s) {
+  $('last').hidden = false; $('lastVal').textContent = s.value;
+  $('lastWhere').textContent = s.sheet + ' › ' + s.a1 + ' · ' + s.ts + (s.kind !== 'exact' ? ' · ' + s.kind + ' match' : '');
+  $('lastPrev').textContent = s.preview || '';
+}
+function addHist(s) {
+  hist.unshift(s); hist = hist.slice(0, 20);
+  var ul = $('hist'); ul.textContent = '';
+  hist.forEach(function (h) {
+    var li = document.createElement('li'); var t = document.createElement('span'); t.textContent = h.value + ' · ' + h.sheet + '!' + h.a1;
+    var b = document.createElement('button'); b.textContent = 'Go'; b.onclick = function () { google.script.run.goTo(h.sheet, h.a1); };
+    li.appendChild(t); li.appendChild(b); ul.appendChild(li);
+  });
+}
+
+function tick(init) {
+  google.script.run
+    .withSuccessHandler(function (r) {
+      $('live').style.background = ''; $('liveTxt').textContent = 'Listening for scans…';
+      if (r) { if (r.isNew) { showScan(r.scan); addHist(r.scan); } lastId = r.id; }
+      setTimeout(function () { tick(false); }, 1500);
+    })
+    .withFailureHandler(function () {
+      $('liveTxt').textContent = 'Connection lost, retrying…';
+      setTimeout(function () { tick(false); }, 4000);
+    })
+    .poll(lastId, init);
+}
+tick(true);
+
+function laptopSearch() {
+  var v = $('q').value.trim(); if (!v) return; $('qMsg').textContent = 'Searching…';
+  google.script.run.withSuccessHandler(function (r) {
+    $('qMsg').textContent = r.matches.length ? r.matches.length + ' match(es); opened ' + r.matches[0].sheet + '!' + r.matches[0].a1 : 'Not found';
+  }).searchFromSidebar(v);
+}
+$('qBtn').onclick = laptopSearch;
+$('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') laptopSearch(); });
+</script>
+</body>
+</html>

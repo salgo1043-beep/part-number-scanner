@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root{--navy:#1f487c;--bg:#f3f5f8;--card:#fff;--fg:#17202b;--muted:#5b6778;--line:#d7dde6;--ok:#1d7a46;--okbg:#e1f2e8;--warn:#9a5b00;--warnbg:#fbefd9;--bad:#b42318;--badbg:#fde5e2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{background:var(--navy);color:#fff;padding:14px 16px}
+  header h1{margin:0;font-size:1.15rem}
+  header p{margin:2px 0 0;font-size:.8rem;opacity:.85}
+  main{padding:14px 16px 40px;display:flex;flex-direction:column;gap:12px;max-width:560px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .btn{font:inherit;font-weight:600;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:12px 14px;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;width:100%;cursor:pointer}
+  .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff;font-size:1.05rem;padding:16px}
+  .btn input[type=file]{position:absolute;inset:0;opacity:0}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .typed{display:flex;gap:8px;margin-top:10px}
+  .typed input{flex:1;min-width:0;font:600 1.05rem/1 system-ui;letter-spacing:.04em;text-transform:uppercase;padding:12px;border:1px solid var(--line);border-radius:9px}
+  .typed button{width:auto;padding:12px 16px}
+  #reader{width:100%;margin-top:10px;border-radius:8px;overflow:hidden}
+  .status{font-size:.9rem;padding:10px 12px;border-radius:8px;background:#e3ebf5}
+  .status.ok{background:var(--okbg);color:var(--ok);font-weight:600}
+  .status.warn{background:var(--warnbg);color:var(--warn)}
+  .status.bad{background:var(--badbg);color:var(--bad);font-weight:600}
+  .hit{border:1px solid var(--line);border-radius:9px;padding:10px;margin-top:8px;display:flex;flex-direction:column;gap:4px;cursor:pointer;background:var(--card)}
+  .hit b{font-size:1.05rem;letter-spacing:.03em}
+  .hit small{color:var(--muted)}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--okbg);color:var(--ok);margin-left:6px;vertical-align:2px}
+  .tag.lookalike,.tag.partial{background:var(--warnbg);color:var(--warn)}
+  h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 6px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 9px}
+  ul.recent{list-style:none;margin:0;padding:0;font-size:.85rem}
+  ul.recent li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  canvas{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Part Scanner</h1>
+  <p id="sheetName">Connecting to sheet…</p>
+</header>
+<main>
+  <section class="card" id="pinCard" hidden>
+    <h2>PIN</h2>
+    <p id="pinMsg" style="margin:0 0 8px;font-size:.9rem"></p>
+    <form class="typed" id="pinForm" autocomplete="off" style="margin-top:0">
+      <input id="pin" type="password" inputmode="numeric" placeholder="PIN" style="text-transform:none">
+      <button class="btn" type="submit">OK</button>
+    </form>
+  </section>
+  <section class="card">
+    <label class="btn primary" for="photo">📷 Scan label (photo)<input type="file" id="photo" accept="image/*" capture="environment"></label>
+    <div class="row">
+      <button class="btn" id="liveBtn" type="button">Live barcode</button>
+      <label class="btn" for="gallery">From gallery<input type="file" id="gallery" accept="image/*"></label>
+    </div>
+    <div id="reader" hidden></div>
+    <form class="typed" id="typedForm" autocomplete="off">
+      <input id="typed" placeholder="Type / scanner gun" autocapitalize="characters" spellcheck="false">
+      <button class="btn" type="submit">Find</button>
+    </form>
+  </section>
+
+  <div class="status" id="status">Scan a part label. The laptop sheet jumps to the matching cell.</div>
+
+  <section class="card" id="hitsCard" hidden>
+    <h2 id="hitsTitle">Matches</h2>
+    <div id="hits"></div>
+  </section>
+
+  <section class="card" id="candCard" hidden>
+    <h2>Text read from the label (tap to search)</h2>
+    <div class="chips" id="cands"></div>
+  </section>
+
+  <section class="card">
+    <h2>Recent scans</h2>
+    <ul class="recent" id="recent"><li><span style="color:var(--muted)">None yet</span></li></ul>
+  </section>
+  <canvas id="cv"></canvas>
+  <div id="scanfile" style="display:none"></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var worker = null, live = null, busy = false;
+
+function setStatus(msg, cls, spin) {
+  var s = $('status'); s.className = 'status ' + (cls || ''); s.textContent = '';
+  if (spin) { var sp = document.createElement('span'); sp.className = 'spin'; s.appendChild(sp); s.appendChild(document.createTextNode(' ')); }
+  s.appendChild(document.createTextNode(msg));
+}
+function run(fn, args) {
+  return new Promise(function (res, rej) {
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+    r[fn].apply(r, args || []);
+  });
+}
+/* ---------- PIN (kept on this phone) ---------- */
+var PIN = '';
+try { PIN = localStorage.getItem('ps-pin') || ''; } catch (e) {}
+function isPinErr(e) { return /PIN_REQUIRED/.test(String(e && e.message || e)); }
+function askPin(msg) {
+  $('pinCard').hidden = false; $('pinMsg').textContent = msg || 'Enter the PIN shown in the laptop panel settings.';
+  $('pin').focus();
+}
+$('pinForm').addEventListener('submit', function (e) {
+  e.preventDefault(); PIN = $('pin').value.trim();
+  try { localStorage.setItem('ps-pin', PIN); } catch (err) {}
+  connect();
+});
+function connect() {
+  run('phoneInfo', [PIN]).then(function (i) {
+    $('pinCard').hidden = true;
+    $('sheetName').textContent = i.name + (i.sheet ? ' › ' + i.sheet : ' › all sheets');
+  }).catch(function (e) {
+    if (isPinErr(e)) { $('sheetName').textContent = 'PIN needed'; askPin(PIN ? 'Wrong PIN. Try again.' : ''); }
+    else $('sheetName').textContent = 'Could not reach the sheet. Check the internet and reopen this link.';
+  });
+}
+connect();
+
+/* ---------- candidate tokens from OCR text ---------- */
+function candidates(text) {
+  var out = [], seen = {};
+  function add(t) { var n = String(t).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n.length >= 4 && n.length <= 25 && /\d/.test(n) && !seen[n]) { seen[n] = 1; out.push(n); } }
+  text.split(/\n+/).forEach(function (line) {
+    var w = line.trim().split(/\s+/).filter(Boolean);
+    w.forEach(function (x, i) {
+      add(x); x.split(/[\/,;:]/).forEach(add);
+      if (w[i + 1]) add(x + w[i + 1]);
+      if (w[i + 2]) add(x + w[i + 1] + w[i + 2]);
+    });
+    add(line);
+  });
+  return out.slice(0, 80);
+}
+
+/* ---------- image prep for OCR ---------- */
+function prep(file) {
+  return new Promise(function (res, rej) {
+    var u = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var s = Math.min(2000 / Math.max(img.naturalWidth, img.naturalHeight), 2);
+      var c = $('cv'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      var g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      var d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+      for (var i = 0; i < p.length; i += 4) { var y = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; y = y > 150 ? 255 : (y < 90 ? 0 : (y - 90) * 4.25); p[i] = p[i + 1] = p[i + 2] = y; }
+      g.putImageData(d, 0, 0); URL.revokeObjectURL(u); res({ canvas: c, img: img });
+    };
+    img.onerror = function () { URL.revokeObjectURL(u); rej(); };
+    img.src = u;
+  });
+}
+
+async function handlePhoto(file) {
+  if (!file || busy) return; busy = true;
+  try {
+    var cands = [];
+    // 1) barcode in the photo (Android Chrome)
+    if ('BarcodeDetector' in window) {
+      try {
+        var bmp = await createImageBitmap(file);
+        var codes = await new BarcodeDetector().detect(bmp);
+        codes.forEach(function (c) { cands.push(c.rawValue); });
+      } catch (e) {}
+    }
+    // iPhone / browsers without BarcodeDetector: decode barcode/QR from the photo with html5-qrcode
+    if (!cands.length && window.Html5Qrcode) {
+      try { setStatus('Looking for a barcode…', '', true); var code = await new Html5Qrcode('scanfile').scanFile(file, false); if (code) cands.push(code); } catch (e) {}
+    }
+    // 2) OCR the label text
+    setStatus('Reading label…', '', true);
+    var pr = await prep(file);
+    if (!worker) { setStatus('Loading text reader (first time only)…', '', true); worker = await Tesseract.createWorker('eng'); }
+    var r = await worker.recognize(pr.canvas);
+    cands = cands.concat(candidates(r.data.text || ''));
+    showCands(cands);
+    if (!cands.length) { setStatus('No part number found in the photo. Retake closer, or type it.', 'warn'); return; }
+    await search('', cands, 'photo');
+  } catch (e) {
+    setStatus('Could not read the photo. Retake it or type the number.', 'bad');
+  } finally { busy = false; }
+}
+$('photo').addEventListener('change', function (e) { handlePhoto(e.target.files[0]); e.target.value = ''; });
+$('gallery').addEventListener('change', function (e) { handlePhoto(e.target.files[0]); e.target.value = ''; });
+
+function showCands(c) {
+  var box = $('cands'); box.textContent = '';
+  $('candCard').hidden = !c.length;
+  c.slice(0, 30).forEach(function (t) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    b.onclick = function () { search(t, [], 'photo-pick'); };
+    box.appendChild(b);
+  });
+}
+
+/* ---------- search + push ---------- */
+async function search(text, cands, source) {
+  setStatus('Checking the sheet…', '', true);
+  $('hitsCard').hidden = true;
+  var res;
+  try { res = await run('findPart', [{ text: text, candidates: cands, source: source, pin: PIN }]); }
+  catch (e) {
+    if (isPinErr(e)) { setStatus('Enter the PIN first.', 'warn'); askPin(); return; }
+    setStatus('Sheet not reachable. Check the internet and try again.', 'bad'); return;
+  }
+  var m = res.matches;
+  if (!m.length) {
+    setStatus('Not found in the sheet' + (text ? ': ' + text : '') + '. Logged as NOT FOUND.', 'bad');
+    run('logMiss', [text || (cands[0] || ''), source, PIN]).catch(function () {});
+    addRecent(text || cands[0] || '?', 'Not found');
+    return;
+  }
+  var exact = m.filter(function (x) { return x.kind === 'exact'; });
+  var uniqueVals = {}; exact.forEach(function (x) { uniqueVals[x.sheet + '!' + x.a1] = 1; });
+  if (exact.length === 1 || (m.length === 1)) { await push(exact[0] || m[0], source); }
+  else setStatus(m.length + ' possible matches. Tap the right one to open it on the laptop.', 'warn');
+  showHits(m, source);
+}
+function showHits(m, source) {
+  var box = $('hits'); box.textContent = ''; $('hitsCard').hidden = false;
+  $('hitsTitle').textContent = 'Matches (' + m.length + ')';
+  m.forEach(function (x) {
+    var d = document.createElement('div'); d.className = 'hit';
+    var b = document.createElement('b'); b.textContent = x.value;
+    var t = document.createElement('span'); t.className = 'tag ' + x.kind; t.textContent = x.kind === 'exact' ? 'Exact' : x.kind === 'lookalike' ? 'Look-alike' : 'Partial'; b.appendChild(t);
+    var s = document.createElement('small'); s.textContent = x.sheet + ' › ' + x.a1 + (x.header ? ' (' + x.header + ')' : '');
+    var p = document.createElement('small'); p.textContent = x.preview;
+    d.appendChild(b); d.appendChild(s); if (x.preview) d.appendChild(p);
+    d.onclick = function () { push(x, source); };
+    box.appendChild(d);
+  });
+}
+async function push(x, source) {
+  try {
+    await run('pushScan', [x, source, PIN]);
+    setStatus('Opened on laptop: ' + x.value + ' → ' + x.sheet + ' › ' + x.a1, 'ok');
+    addRecent(x.value, x.sheet + ' › ' + x.a1);
+    if (navigator.vibrate) navigator.vibrate(80);
+  } catch (e) { setStatus('Could not send to the laptop. Try again.', 'bad'); }
+}
+var recent = [];
+function addRecent(v, where) {
+  recent.unshift([v, where, new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })]); recent = recent.slice(0, 15);
+  var ul = $('recent'); ul.textContent = '';
+  recent.forEach(function (r) { var li = document.createElement('li'); var a = document.createElement('span'); a.textContent = r[0] + ' · ' + r[1]; var b = document.createElement('span'); b.style.color = 'var(--muted)'; b.textContent = r[2]; li.appendChild(a); li.appendChild(b); ul.appendChild(li); });
+}
+
+/* ---------- typed / scanner gun (sends Enter) ---------- */
+$('typedForm').addEventListener('submit', function (e) {
+  e.preventDefault(); var v = $('typed').value.trim(); if (!v) return;
+  $('candCard').hidden = true; search(v, [], 'typed'); $('typed').value = ''; $('typed').focus();
+});
+
+/* ---------- live barcode camera ---------- */
+$('liveBtn').addEventListener('click', async function () {
+  var box = $('reader');
+  if (live) { try { await live.stop(); } catch (e) {} live = null; box.hidden = true; this.textContent = 'Live barcode'; return; }
+  box.hidden = false; this.textContent = 'Stop camera';
+  var last = '', lastAt = 0;
+  try {
+    live = new Html5Qrcode('reader');
+    await live.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 280, height: 140 } }, function (txt) {
+      var now = Date.now(); if (txt === last && now - lastAt < 4000) return; last = txt; lastAt = now;
+      $('candCard').hidden = true; search(txt, [], 'barcode');
+    });
+  } catch (e) {
+    box.hidden = true; live = null; $('liveBtn').hidden = true;
+    setStatus('Live camera is blocked on this page. Use "Scan label (photo)": it reads barcodes and text.', 'warn');
+  }
+});
+</script>
+</body>
+</html>
