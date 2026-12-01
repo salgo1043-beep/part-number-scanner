@@ -79,13 +79,86 @@
   .sum div{background:#0d151d;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
   .sum b{display:block;font-size:1.4rem}
   .sum small{color:var(--muted);font-size:.72rem}
+
+  /* ---------- mode chooser ---------- */
+  .modes{display:grid;gap:12px;margin-top:6px}
+  .mode{display:flex;gap:14px;align-items:center;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;color:var(--fg);cursor:pointer}
+  .mode:hover{border-color:var(--acc)}
+  .mode .ic{font-size:2rem;width:52px;height:52px;border-radius:12px;display:grid;place-items:center;background:#0d151d;flex:none}
+  .mode b{display:block;font-size:1.05rem}
+  .mode small{color:var(--muted)}
+  .switch{background:none;border:0;color:#ffffffcc;font-size:.75rem;text-decoration:underline;margin-left:auto;cursor:pointer}
+  @media (min-width:700px){.modes{grid-template-columns:1fr 1fr}}
+
+  /* ---------- laptop desk ---------- */
+  #desk{position:fixed;inset:0;display:flex;flex-direction:column}
+  .dtop{background:var(--navy);padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dtop .t{font-weight:700}
+  .dtop .t small{display:block;font-weight:400;font-size:.72rem;opacity:.8}
+  .dtop .sp{flex:1}
+  .dbtn{border:0;border-radius:8px;padding:7px 12px;background:#ffffff22;color:#fff;font-weight:700;font-size:.82rem;cursor:pointer;text-decoration:none}
+  .dbtn.acc{background:var(--acc)}
+  .ddot{width:9px;height:9px;border-radius:50%;background:#7d8b99;display:inline-block;margin-right:6px}
+  .ddot.on{background:var(--ok);box-shadow:0 0 0 3px #2fb36d33}
+  .dbody{flex:1;display:flex;min-height:0}
+  .dside{width:36%;min-width:280px;max-width:460px;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--card)}
+  .dfil{padding:10px;border-bottom:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap}
+  .dfil input{flex:1 1 100%}
+  .chip{border:0;border-radius:99px;padding:4px 10px;background:#0d151d;color:var(--muted);font-weight:700;font-size:.75rem;cursor:pointer}
+  .chip.act{background:var(--acc);color:#fff}
+  .dlist{flex:1;overflow:auto;min-height:0}
+  .ditem{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+  .ditem:hover{background:#1c2a38} .ditem.sel{background:#22364a}
+  .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;background:var(--navy);flex:none}
+  .av.miss{background:var(--bad)} .av.look{background:#a8740a}
+  .ditem .b{flex:1;min-width:0}
+  .ditem .r1{display:flex;justify-content:space-between;gap:8px}
+  .ditem .r1 b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ditem time{font-size:.72rem;color:var(--muted)}
+  .ditem .s{font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dmain{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+  .dmsgs{flex:1;overflow:auto;padding:20px 6%;display:flex;flex-direction:column;gap:10px;min-height:0}
+  .bub{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;max-width:640px;align-self:flex-start}
+  .bub.mine{align-self:flex-end;background:#1d3550}
+  .bub.badb{border-left:4px solid var(--bad)}
+  .bub h3{margin:0 0 4px;font-size:1.05rem}
+  .bub .meta{font-size:.72rem;color:var(--muted);text-align:right;margin-top:6px}
+  table.det{border-collapse:collapse;font-size:.85rem;margin-top:4px}
+  table.det td{padding:2px 12px 2px 0;vertical-align:top}
+  table.det td:first-child{color:var(--muted);white-space:nowrap}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .acts a,.acts button{font-size:.8rem;font-weight:700;color:#fff;background:#ffffff1a;border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-decoration:none;cursor:pointer}
+  .dcomp{flex:none;display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--card)}
+  .dcomp input{flex:1}
+  .welcome{margin:auto;text-align:center;color:var(--muted);max-width:420px}
+  .welcome h2{color:var(--fg);font-weight:400}
+  #qrModal{position:fixed;inset:0;background:#000a;z-index:9;display:grid;place-items:center}
+  #qrModal .box{background:#fff;color:#17202b;border-radius:14px;padding:22px;text-align:center;width:min(360px,92vw)}
+  #qrBox{display:inline-block;margin:10px 0}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:9px;z-index:10;font-size:.85rem;max-width:90vw}
+  @media (max-width:760px){.dmain{display:none}.dside{width:100%;max-width:none}}
 </style>
 </head>
 <body>
 
-<!-- ============ SETUP ============ -->
-<section id="setup">
+<!-- ============ CHOOSE LAPTOP / MOBILE ============ -->
+<section id="mode">
   <header class="top"><div><h1>Part Scanner</h1><p>Part number physical verification</p></div><span class="v">v2.0</span></header>
+  <main class="setup">
+    <div class="card"><h2>Open as</h2>
+      <div class="modes">
+        <button class="mode" id="pickMobile" type="button"><span class="ic">📱</span><span><b>Mobile</b><small>Scan part numbers with the camera</small></span></button>
+        <button class="mode" id="pickLaptop" type="button"><span class="ic">💻</span><span><b>Laptop</b><small>See scans live, open the sheet, download Excel / PDF</small></span></button>
+      </div>
+      <p class="note">Same link on both. The device remembers your choice; you can switch any time.</p>
+    </div>
+    <div class="foot">salgo1043-beep.github.io · Part Scanner</div>
+  </main>
+</section>
+
+<!-- ============ SETUP (mobile) ============ -->
+<section id="setup" hidden>
+  <header class="top"><div><h1>Part Scanner</h1><p>Mobile · part number physical verification</p></div><button class="switch" type="button" data-to="laptop">Switch to laptop</button></header>
   <main class="setup">
     <div class="card">
       <h2>Start a scan session</h2>
@@ -148,6 +221,42 @@
   </main>
 </section>
 
+<!-- ============ LAPTOP DESK ============ -->
+<section id="desk" hidden>
+  <div class="dtop">
+    <div class="t"><span class="ddot" id="dDot"></span><span id="dName">Part Scanner</span><small id="dSess">Laptop</small></div>
+    <span class="sp"></span>
+    <button class="dbtn" id="dQr" type="button">Phone QR</button>
+    <button class="dbtn" id="dNew" type="button">New session</button>
+    <a class="dbtn" id="dSheet" target="_blank" rel="noopener" href="#">Open sheet</a>
+    <button class="dbtn acc" id="dX" type="button">⬇ Excel</button>
+    <button class="dbtn acc" id="dP" type="button">⬇ PDF</button>
+    <button class="switch" type="button" data-to="mobile">Switch to mobile</button>
+  </div>
+  <div class="card" id="dPinCard" hidden style="max-width:380px;margin:30px auto">
+    <h2>Enter the PIN</h2>
+    <form id="dPinForm" autocomplete="off" style="display:flex;gap:8px"><input class="inp" id="dPin" type="password" inputmode="numeric" placeholder="PIN"><button class="btn2 acc" type="submit">Open</button></form>
+    <p class="note" id="dPinMsg">Same PIN as the phone (set in the sheet panel).</p>
+  </div>
+  <div class="dbody" id="dBody" hidden>
+    <aside class="dside">
+      <div class="dfil">
+        <input class="inp" id="dFilter" placeholder="Search scans">
+        <button class="chip act" data-f="all" type="button">All <span id="cAll">0</span></button>
+        <button class="chip" data-f="found" type="button">Found <span id="cFound">0</span></button>
+        <button class="chip" data-f="miss" type="button">Not found <span id="cMiss">0</span></button>
+      </div>
+      <div class="dlist" id="dList2"></div>
+    </aside>
+    <div class="dmain">
+      <div class="dmsgs" id="dMsgs"><div class="welcome"><h2>Scans appear here live</h2>Open this same link on the phone, choose <b>Mobile</b> and scan. Click a scan on the left to see its row. Download the report with ⬇ Excel / ⬇ PDF.</div></div>
+      <form class="dcomp" id="dFind" autocomplete="off"><input class="inp" id="dFindIn" placeholder="Type a part number to find (not-found scans land here to correct)"><button class="btn2 acc" type="submit">Find</button></form>
+    </div>
+  </div>
+</section>
+<div id="qrModal" hidden><div class="box"><b>Scan with the phone</b><div id="qrBox"></div><div style="font-size:.85rem">Then choose <b>Mobile</b>. PIN as set in the sheet panel.</div><br><button class="btn2 acc" id="qrClose" type="button">Close</button></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 var API = 'https://script.google.com/macros/s/AKfycbzjRxcSWQaOaBc-Nz7mmctr1tscoC6zsalb9JzZePT1SO2B5Xo4wKQ_GCbdJABBcbaR5Q/exec';
@@ -411,6 +520,147 @@ $('finish').onclick = function () {
   session.forEach(function (s) { var li = el('li'); li.appendChild(el('span', null, (s.ok ? '✓ ' : '✕ ') + s.v)); li.appendChild(el('span', null, s.ok ? s.where : 'Not found')); ul.appendChild(li); });
 };
 $('again').onclick = function () { $('done').hidden = true; $('setup').hidden = false; };
+
+/* =================== LAPTOP / MOBILE CHOICE =================== */
+function openMode(m) {
+  store('mode', m);
+  ['mode', 'setup', 'scan', 'done', 'desk'].forEach(function (id) { $(id).hidden = true; });
+  if (m === 'laptop') { stopCam(); closeSheet(); $('desk').hidden = false; deskStart(); }
+  else { deskStop(); $('setup').hidden = false; }
+}
+$('pickMobile').onclick = function () { openMode('mobile'); };
+$('pickLaptop').onclick = function () { openMode('laptop'); };
+document.querySelectorAll('.switch').forEach(function (b) { b.onclick = function () { openMode(b.dataset.to); }; });
+
+/* =================== LAPTOP DESK =================== */
+var D = { info: null, scans: [], last: 0, sel: null, filt: 'all', report: null, timer: 0, on: false, lastMiss: 0 };
+function toast(t, ms) { var d = el('div', 'toast', t); document.body.appendChild(d); setTimeout(function () { d.remove(); }, ms || 3000); }
+function deskStop() { D.on = false; clearTimeout(D.timer); }
+function deskStart() {
+  D.on = true;
+  if (!$('pin').value.trim()) { deskPin(''); return; }
+  api('deskInfo').then(function (i) {
+    D.info = i; $('dPinCard').hidden = true; $('dBody').hidden = false;
+    $('dName').textContent = i.name; $('dSess').textContent = 'Laptop · session from ' + i.session; $('dSheet').href = i.sheetUrl;
+    D.scans = []; D.last = 0; deskPoll(true);
+  }).catch(function (e) { deskPin(/PIN_REQUIRED/.test(e.message) ? 'Wrong PIN. Try again.' : 'Could not reach the sheet. Check the internet.'); });
+}
+function deskPin(msg) { $('dBody').hidden = true; $('dPinCard').hidden = false; if (msg) $('dPinMsg').textContent = msg; $('dPin').value = $('pin').value; $('dPin').focus(); }
+$('dPinForm').onsubmit = function (e) { e.preventDefault(); $('pin').value = $('dPin').value.trim(); store('pin', $('pin').value); deskStart(); };
+function deskPoll(first) {
+  if (!D.on) return;
+  api('deskPoll', { after: D.last }).then(function (r) {
+    var on = r.phoneSeen && (r.now - r.phoneSeen) < 10 * 60 * 1000;
+    $('dDot').className = 'ddot' + (on ? ' on' : ''); $('dDot').title = on ? 'Phone linked' : 'Phone not seen in the last 10 minutes';
+    if (r.scans.length) {
+      r.scans.forEach(function (s) { D.scans.push(s); D.last = Math.max(D.last, s.i); });
+      D.report = null;
+      var n = r.scans[r.scans.length - 1];
+      if (!first) {
+        deskSelect(n);
+        if (n.kind === 'NOT FOUND' && n.i > D.lastMiss) { D.lastMiss = n.i; $('dFindIn').value = n.text; $('dFindIn').focus(); $('dFindIn').select(); }
+      }
+      deskList();
+    } else if (first) deskList();
+    D.timer = setTimeout(function () { deskPoll(false); }, 2000);
+  }).catch(function (e) {
+    if (/PIN_REQUIRED/.test(e.message)) { deskPin('PIN changed. Enter the new PIN.'); return; }
+    D.timer = setTimeout(function () { deskPoll(false); }, 5000);
+  });
+}
+document.querySelectorAll('.chip').forEach(function (b) { b.onclick = function () { D.filt = b.dataset.f; document.querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('act', x === b); }); deskList(); }; });
+$('dFilter').addEventListener('input', deskList);
+function kindTxt(k) { return k === 'exact' ? 'Exact' : k === 'lookalike' ? 'Look-alike' : k === 'partial' ? 'Partial' : k; }
+function deskList() {
+  var q = $('dFilter').value.trim().toUpperCase(), box = $('dList2'); box.textContent = '';
+  var f = D.scans.filter(function (s) { return s.kind !== 'NOT FOUND'; }).length;
+  $('cAll').textContent = D.scans.length; $('cFound').textContent = f; $('cMiss').textContent = D.scans.length - f;
+  var list = D.scans.slice().reverse().filter(function (s) {
+    if (D.filt === 'found' && s.kind === 'NOT FOUND') return false;
+    if (D.filt === 'miss' && s.kind !== 'NOT FOUND') return false;
+    return !q || (s.value + ' ' + s.text + ' ' + s.cell + ' ' + s.source).toUpperCase().indexOf(q) >= 0;
+  });
+  if (!list.length) { box.appendChild(el('div', 'welcome', D.scans.length ? 'No scans match.' : 'No scans yet in this session.')).style.padding = '30px 16px'; return; }
+  list.forEach(function (s) {
+    var miss = s.kind === 'NOT FOUND', it = el('div', 'ditem' + (D.sel && D.sel.i === s.i ? ' sel' : ''));
+    it.appendChild(el('div', 'av' + (miss ? ' miss' : s.kind === 'lookalike' ? ' look' : ''), miss ? '✕' : (s.value || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase()));
+    var b = el('div', 'b'), r1 = el('div', 'r1'); r1.appendChild(el('b', null, miss ? s.text : s.value)); r1.appendChild(el('time', null, s.ts.slice(12, 17)));
+    b.appendChild(r1); b.appendChild(el('div', 's', (miss ? 'Not found' : s.sheet + ' › ' + s.cell + ' · ' + kindTxt(s.kind)) + ' · ' + s.source));
+    it.appendChild(b); it.onclick = function () { deskSelect(s); }; box.appendChild(it);
+  });
+}
+function cellLink(s) { return D.info.sheetUrl.replace(/\/edit.*$/, '') + '/edit#gid=' + s.gid + '&range=' + encodeURIComponent(s.cell); }
+function deskSelect(s) {
+  D.sel = s; deskList();
+  var m = $('dMsgs'); m.textContent = '';
+  var key = function (x) { return x.kind === 'NOT FOUND' ? 'm:' + x.text : x.sheet + '!' + x.cell; };
+  D.scans.filter(function (x) { return key(x) === key(s); }).forEach(function (x) { m.appendChild(bubble(x)); });
+  m.scrollTop = m.scrollHeight;
+}
+function bubble(s) {
+  var miss = s.kind === 'NOT FOUND', b = el('div', 'bub' + (miss ? ' badb' : ''));
+  var h = el('h3', null, miss ? s.text : s.value); h.appendChild(el('span', 'tag' + (miss ? ' bad' : s.kind === 'exact' ? '' : ' warn'), miss ? 'Not found' : kindTxt(s.kind))); b.appendChild(h);
+  var a = el('div', 'acts');
+  if (!miss) {
+    var t = el('table', 'det');
+    (s.details || []).forEach(function (d) { if (!d.v) return; var tr = el('tr'); tr.appendChild(el('td', null, d.h)); tr.appendChild(el('td', null, d.v)); t.appendChild(tr); });
+    b.appendChild(t);
+    var l = el('a', null, 'Open in sheet (' + s.cell + ')'); l.href = cellLink(s); l.target = 'ps-sheet'; l.rel = 'noopener'; a.appendChild(l);
+  } else {
+    b.appendChild(el('div', 'det', 'Read on the phone but not in the sheet.'));
+    var fx = el('button', null, 'Correct this'); fx.type = 'button'; fx.onclick = function () { $('dFindIn').value = s.text; $('dFindIn').focus(); $('dFindIn').select(); }; a.appendChild(fx);
+  }
+  b.appendChild(a); b.appendChild(el('div', 'meta', s.ts + ' · ' + s.source));
+  return b;
+}
+$('dFind').onsubmit = function (e) {
+  e.preventDefault(); var v = $('dFindIn').value.trim(); if (!v) return;
+  var m = $('dMsgs'); if (m.querySelector('.welcome')) m.textContent = '';
+  var me = el('div', 'bub mine'); me.appendChild(el('h3', null, v)); var st = el('div', 'meta', 'Searching…'); me.appendChild(st); m.appendChild(me); m.scrollTop = m.scrollHeight;
+  api('deskFind', { text: v }).then(function (r) {
+    st.textContent = r.matches.length ? r.matches.length + ' match(es) · click one to log it' : 'Not found';
+    if (!r.matches.length) { me.classList.add('badb'); return; }
+    r.matches.slice(0, 10).forEach(function (x) {
+      var d = el('div', 'hit'); d.style.cursor = 'pointer'; d.appendChild(el('b', null, x.value + '  (' + kindTxt(x.kind) + ')')); d.appendChild(el('small', null, x.sheet + ' › ' + x.a1 + (x.preview ? ' · ' + x.preview : '')));
+      d.onclick = function () { api('deskPush', { m: x }).then(function () { toast('Logged: ' + x.value + ' → ' + x.a1); }); };
+      me.insertBefore(d, st);
+    });
+    $('dFindIn').value = '';
+  }).catch(function () { st.textContent = 'Could not search. Try again.'; });
+};
+$('dNew').onclick = function () {
+  api('newSession').then(function (t) {
+    D.scans = []; D.sel = null; D.report = null; $('dSess').textContent = 'Laptop · session from ' + t; deskList();
+    $('dMsgs').textContent = ''; var w = el('div', 'welcome'); w.appendChild(el('h2', null, 'New session started')); w.appendChild(document.createTextNode('Earlier scans stay in the Scan Log sheet but not in this report.')); $('dMsgs').appendChild(w);
+  });
+};
+$('dQr').onclick = function () {
+  var u = location.origin + location.pathname + '#mobile';
+  $('qrBox').textContent = ''; if (window.QRCode) new QRCode($('qrBox'), { text: u, width: 230, height: 230 });
+  $('qrModal').hidden = false;
+};
+$('qrClose').onclick = function () { $('qrModal').hidden = true; };
+function deskReport(kind) {
+  var btn = kind === 'xlsx' ? $('dX') : $('dP'), old = btn.textContent; btn.textContent = 'Preparing…'; btn.disabled = true;
+  (D.report ? Promise.resolve(D.report) : api('report').then(function (r) { D.report = r; return r; })).then(function (r) {
+    var m = $('dMsgs'); if (m.querySelector('.welcome')) m.textContent = '';
+    var b = el('div', 'bub mine'); b.appendChild(el('h3', null, r.name));
+    b.appendChild(el('div', 'det', r.scans + ' scans · ' + r.found + ' parts found · ' + r.missed + ' not found' + (r.notScanned != null ? ' · ' + r.notScanned + ' not yet scanned' : '')));
+    var a = el('div', 'acts');
+    [['Download Excel', r.xlsx], ['Download PDF', r.pdf], ['Open in Google Sheets', r.url]].forEach(function (p) { var l = el('a', null, p[0]); l.href = p[1]; l.target = '_blank'; l.rel = 'noopener'; a.appendChild(l); });
+    b.appendChild(a); b.appendChild(el('div', 'meta', 'Report ready · click Download')); m.appendChild(b); m.scrollTop = m.scrollHeight;
+    toast((kind === 'xlsx' ? 'Excel' : 'PDF') + ' report ready: click Download in the chat.', 5000);
+  }).catch(function () { toast('Could not build the report. Try again.', 5000); })
+    .then(function () { btn.textContent = old; btn.disabled = false; });
+}
+$('dX').onclick = function () { deskReport('xlsx'); };
+$('dP').onclick = function () { deskReport('pdf'); };
+
+// open the remembered mode (or the one in the link: #mobile / #laptop)
+(function () {
+  var m = (location.hash === '#laptop' || location.hash === '#mobile') ? location.hash.slice(1) : store('mode');
+  if (m) openMode(m);
+})();
 </script>
 </body>
 </html>

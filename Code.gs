@@ -24,6 +24,13 @@ function doPost(e) {
     else if (a === 'find') data = findPart({ text: b.text || '', candidates: b.candidates || [], source: b.source || 'camera', pin: pin });
     else if (a === 'push') data = pushScan(b.m, src, pin);
     else if (a === 'miss') data = logMiss(b.text, src, pin);
+    // laptop mode of the same page
+    else if (a === 'deskInfo') data = deskInfo(pin);
+    else if (a === 'deskPoll') data = deskPoll(pin, Number(b.after) || 0);
+    else if (a === 'deskFind') data = deskFind(pin, b.text || '');
+    else if (a === 'deskPush') data = deskPush(pin, b.m);
+    else if (a === 'newSession') data = newSession(pin);
+    else if (a === 'report') data = makeReport(pin);
     else throw new Error('Unknown action');
     out = { ok: true, data: data };
   } catch (err) {
